@@ -37,6 +37,9 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 | `async function f(): Promise<T>` | `async def f() -> T` | A function that can `await` | 00 |
 | `await fetch(url)` | `await client.get(url)` (httpx) | Wait for **this** call's result (not for other work) | 00 |
 | `(await res.json()) as { onHand: number }` | `res.json()["onHand"]` | Parse a JSON body; `as` is a type hint, not a check | 00 |
+| `export default { fetch(request, env, ctx) {...} }` | a FastAPI app's single route handler | The Worker's entry point for every HTTP request | 01 |
+| `satisfies ExportedHandler<Env>` | a type check like `mypy` against a Protocol | Checks the shape without changing the type | 01 |
+| `Promise.all(list.map(...))` | `asyncio.gather(*[...])` | Run many async calls at once | 01 |
 | `raw: unknown` | `raw: object` | "Could be anything, validate before use" | 00 |
 
 **Key idea (Step 00):** a function call that returns a `Promise` gives you the promise straight away. Forgetting `await` gives you the promise, not the response (like getting `<coroutine object>` in Python).
@@ -73,6 +76,13 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 
 - `export X=dev` lasts only for that shell session and the programs it starts. A new terminal is a new process and doesn't see it. It isn't about sudo or root. To keep it, add it to `~/.bashrc`, or for a project use a file the tool loads (`.dev.vars`). (Step 00)
 - `npx <tool>` runs a package's command, downloading it the first time. (Step 00)
+- **Testing with the MCP Inspector** (Step 01). The Inspector is a web page that acts like Claude: it connects to my server and lets me call tools by hand.
+  1. Terminal 1: `cd step-01-hello-world` then `npm run dev` (server at `http://localhost:8787/mcp`). Leave it running.
+  2. Terminal 2: `HOST=localhost npx @modelcontextprotocol/inspector`
+  3. Open the exact link it prints (`http://localhost:6274?MCP_INSPECTOR_API_TOKEN=...`).
+  4. Server card: Streamable HTTP, URL `http://localhost:8787/mcp`, turn it on → **Tools** → pick a tool → Run.
+  5. Ctrl+C in both terminals when done.
+- **Why `HOST=localhost`** (Step 01): my openSUSE sets the env var `HOST=localhost.localdomain`. The Inspector reads `HOST` and serves itself on that name. Browsers only allow `crypto.randomUUID` on secure addresses (https or exactly `localhost`), so the page failed with "crypto.randomUUID is not a function". Setting `HOST=localhost` for that one command fixes it. Check with `echo $HOST`.
 
 ## 6. Git and GitHub
 
@@ -86,10 +96,17 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **Deployment models:** local stdio (the client starts the process on the same machine), MCPB (a bundled local server for files and desktop apps), remote HTTP (reached over the internet). claude.ai and ChatGPT can't start a process on my machine, so this bootcamp builds a **remote server, Streamable HTTP at `/mcp`**. (Step 00)
 - The server uses Cloudflare's stateless `createMcpHandler`, not the deprecated `McpAgent`. (Step 00)
 - Tool pattern: one tool per action while the surface stays small. (Step 00)
+- **Two lifetimes:** `createMcpHandler(createServer)` is made once at module level; `createServer()` builds a fresh `McpServer` on every request, so no request can see another's data. A test sends 20 concurrent `greet` calls and checks each gets its own name. (Step 01)
+- **A tool = name + description + input schema (Zod) + annotations + handler.** It returns `content` (text for the model) and `structuredContent` (data matching `outputSchema`). A bad input returns `isError: true` with a message the model can act on, instead of crashing. (Step 01)
+- **Annotations** like `readOnlyHint: true` tell the client a tool changes nothing, so it can run it with less friction. (Step 01)
+- **2026-07-28 spec, no handshake:** there's no `initialize` call. Every request carries `_meta` (`io.modelcontextprotocol/protocolVersion`, `clientCapabilities`, `clientInfo`) and the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`, which must agree with the body. Real clients do this for you; raw curl needs it all. (Step 01)
 
 ## 8. Cloudflare Workers and Wrangler
 
 - Wrangler 4.169.1, logged in with `npx wrangler login`. Credentials live in `~/.config/.wrangler`, outside the repo. (Step 00)
+- **Step 01 scripts:** `npm run dev` (local at `http://localhost:8787/mcp`), `npm run typecheck` (`wrangler types && tsc`), `npm test` (Vitest inside workerd), `npm run deploy`. (Step 01)
+- `wrangler types` generates `worker-configuration.d.ts`, the types for `Env` and the runtime. Rerun it after changing `wrangler.jsonc`. (Step 01)
+- `@cloudflare/vitest-pool-workers` is deprecated and renamed to `@cloudflare/vitest-plugin` (`cloudflareTest()` in `vitest.config.ts`). In tests, call the Worker with `exports.default.fetch()` from `cloudflare:workers`, and send a `Host` header. (Step 01)
 - Why Workers and TypeScript rather than Python: React widgets are TypeScript anyway, so one language avoids writing schemas twice; Better Auth and the agents SDK are JavaScript; the type checker is a free safety net. Python Workers exist (Pyodide) but not every PyPI package works there. (Step 00)
 
 ## 9. Auth and multi-tenancy
@@ -133,3 +150,5 @@ _(From Step 20.)_
 | 00 | Local secrets go in `.env` | `.dev.vars` for Workers |
 | 00 | A new terminal loses the env var because of no sudo | `export` lasts only for that shell session |
 | 00 | `--follow-tags` pushes any tag | Only annotated tags; push a lightweight tag by name |
+| 01 | Inspector server URL `localhost:627/mcp` | The dev server is on port **8787**: `http://localhost:8787/mcp` |
+| 01 | Ran `npx @modelcontextprotocol/inspector` plainly | On this machine use `HOST=localhost npx @modelcontextprotocol/inspector` |

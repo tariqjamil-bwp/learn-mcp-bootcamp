@@ -17,3 +17,6 @@ coverage/
 
 # OS and editor clutter
 .DS_Store
+
+# My Python study twins (local only, not part of the submission)
+step-*/python/
