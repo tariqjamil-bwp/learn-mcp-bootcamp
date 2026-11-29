@@ -41,6 +41,9 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 | `satisfies ExportedHandler<Env>` | a type check like `mypy` against a Protocol | Checks the shape without changing the type | 01 |
 | `Promise.all(list.map(...))` | `asyncio.gather(*[...])` | Run many async calls at once | 01 |
 | `raw: unknown` | `raw: object` | "Could be anything, validate before use" | 00 |
+| `Array.isArray(raw) ? raw[0] : raw` | `raw[0] if isinstance(raw, list) else raw` | Narrow `string \| string[]` to one string | 03 |
+| `arr.map(n => ({ uri: ... }))` | `[{"uri": ...} for n in arr]` | Turn a list into a list of objects | 03 |
+| `const x = cond ? a : b` | `x = a if cond else b` | Ternary expression | 03 |
 
 **Key idea (Step 00):** a function call that returns a `Promise` gives you the promise straight away. Forgetting `await` gives you the promise, not the response (like getting `<coroutine object>` in Python).
 
@@ -100,6 +103,11 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **A tool = name + description + input schema (Zod) + annotations + handler.** It returns `content` (text for the model) and `structuredContent` (data matching `outputSchema`). A bad input returns `isError: true` with a message the model can act on, instead of crashing. (Step 01)
 - **Annotations** like `readOnlyHint: true` tell the client a tool changes nothing, so it can run it with less friction. (Step 01)
 - **2026-07-28 spec, no handshake:** there's no `initialize` call. Every request carries `_meta` (`io.modelcontextprotocol/protocolVersion`, `clientCapabilities`, `clientInfo`) and the headers `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`, which must agree with the body. Real clients do this for you; raw curl needs it all. (Step 01)
+
+- **Three primitives, three deciders** (Step 03): the **model** picks tools, the **app or user** picks resources, the **user** picks prompts. Ask "who triggers the call?" to classify a feature. Anything that changes data stays a tool, because resources are read-only.
+- **Resource template** (Step 03): `new ResourceTemplate("note://{id}", { list })`. `list` feeds `resources/list` (the picker); the read callback gets `(uri, variables)` and returns `{ contents: [{ uri, text }] }`. Like a Flask route `/note/<id>` plus an index route. An unknown id should raise an error, not return empty text.
+- **Prompt** (Step 03): `registerPrompt(name, { argsSchema }, fn)`; `fn` returns `{ messages: [...] }`. The user picks it from a menu. Prompts are rarely used now; skills over MCP (step 10) replace them because the model picks them and any client can read them.
+- **List-changed notifications** (Step 03): `handler.notify.resourcesChanged()` only reaches clients with an open `subscriptions/listen` stream on the same handler. A stateless Worker (fresh server per request) rarely has one, so most clients won't see it; calling `resources/list` again always works.
 
 ## 8. Cloudflare Workers and Wrangler
 
