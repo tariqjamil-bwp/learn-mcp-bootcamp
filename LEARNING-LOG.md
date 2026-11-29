@@ -1,0 +1,135 @@
+# Learning Log
+
+My topic-wise learning log for the CCDV-F Bootcamp Part I (Stockroom). It grows with every step. Each entry is tagged with the step where I learned it, and gives a Python equivalent where one helps, because Python is my strong language.
+
+Per-step results stay in each step's `NOTES.md`. This file is the cross-step reference I revise from.
+
+## Topics
+
+1. [TypeScript (through Python)](#1-typescript-through-python)
+2. [HTTP, JSON and APIs](#2-http-json-and-apis)
+3. [SQL and databases](#3-sql-and-databases)
+4. [Secrets and environment variables](#4-secrets-and-environment-variables)
+5. [Terminal and shell](#5-terminal-and-shell)
+6. [Git and GitHub](#6-git-and-github)
+7. [MCP concepts](#7-mcp-concepts)
+8. [Cloudflare Workers and Wrangler](#8-cloudflare-workers-and-wrangler)
+9. [Auth and multi-tenancy](#9-auth-and-multi-tenancy)
+10. [MCP Apps and UI](#10-mcp-apps-and-ui)
+11. [Background work (Durable Objects, Queues, Workflows)](#11-background-work-durable-objects-queues-workflows)
+12. [Security](#12-security)
+13. [Testing and observability](#13-testing-and-observability)
+14. [Working with Claude](#14-working-with-claude)
+15. [Business and billing](#15-business-and-billing)
+16. [Mistakes I made (and the fix)](#16-mistakes-i-made-and-the-fix)
+
+---
+
+## 1. TypeScript (through Python)
+
+| TypeScript | Python | Meaning | Step |
+| --- | --- | --- | --- |
+| `z.object({ sku: z.string().min(1) })` (Zod) | `class Input(BaseModel): sku: str = Field(min_length=1)` (Pydantic) | A schema that validates input | 00 |
+| `z.number().int().positive()` | `int = Field(gt=0)` (strict) | Must be a whole number above 0; `2.5` fails | 00 |
+| `Input.safeParse(raw)` returns `{ success, data \| error }` | `try: Input.model_validate(raw) except ValidationError:` | `safeParse` never throws; you check `success` | 00 |
+| `!x` | `not x` | Logical not | 00 |
+| `` `${n} on hand` `` | `f"{n} on hand"` | String interpolation | 00 |
+| `async function f(): Promise<T>` | `async def f() -> T` | A function that can `await` | 00 |
+| `await fetch(url)` | `await client.get(url)` (httpx) | Wait for **this** call's result (not for other work) | 00 |
+| `(await res.json()) as { onHand: number }` | `res.json()["onHand"]` | Parse a JSON body; `as` is a type hint, not a check | 00 |
+| `raw: unknown` | `raw: object` | "Could be anything, validate before use" | 00 |
+
+**Key idea (Step 00):** a function call that returns a `Promise` gives you the promise straight away. Forgetting `await` gives you the promise, not the response (like getting `<coroutine object>` in Python).
+
+## 2. HTTP, JSON and APIs
+
+- **Parts of a request:** method, URL, headers, body. **Response:** status code, headers, body. (Step 00)
+- **Status codes** (Step 00):
+  - 2xx worked (200 OK). Only these make `res.ok` true.
+  - 401 Unauthorized: "I don't know who you are" (no or bad token).
+  - 403 Forbidden: "I know you, but you aren't allowed."
+  - 404 Not Found: "nothing at this address". It's a real answer from the server, **not** a network failure. GitHub also returns 404 for private repos you can't see.
+  - 5xx: the server broke.
+  - A true network failure has **no** status code: `fetch` throws.
+- **`Authorization: Bearer <token>`** carries an access token that proves who you are; the server checks it before answering. Claude and ChatGPT send one to my MCP server from Step 04. (Step 00)
+- **`content-type: application/json`** means the body is JSON. (Step 00)
+
+## 3. SQL and databases
+
+- **Primary key:** uniquely identifies a row in its own table (`customers.id`). (Step 00)
+- **Foreign key:** a column pointing at another table's primary key (`orders.customer_id` → `customers.id`). (Step 00)
+- **Order a query runs in:** `FROM`/`JOIN` → `WHERE` (filters rows) → `GROUP BY` + aggregates like `SUM` → `HAVING` (filters groups) → `SELECT`. (Step 00)
+- `WHERE` removes rows **before** grouping, so a customer whose orders all fail the filter disappears from the result. (Step 00)
+- pandas equivalent: `merge` = JOIN, `df[df.total > 100]` = WHERE, `groupby().sum()` = GROUP BY + SUM. (Step 00)
+
+## 4. Secrets and environment variables
+
+- **Locally:** a Worker reads secrets from `.dev.vars` in the step folder (not `.env`, which is the Python habit). `.gitignore` keeps it out of git; commit `.dev.vars.example` with placeholders. (Step 00)
+- **In production:** `npx wrangler secret put NEON_URL` stores it encrypted at Cloudflare. (Step 00)
+- **In code:** `env.NEON_URL` (like `os.environ["NEON_URL"]`). (Step 00)
+- **Leaked a key?** Rotate first: make a new key and revoke the old one. Deleting the commit isn't enough on a public repo. (Step 00)
+
+## 5. Terminal and shell
+
+- `export X=dev` lasts only for that shell session and the programs it starts. A new terminal is a new process and doesn't see it. It isn't about sudo or root. To keep it, add it to `~/.bashrc`, or for a project use a file the tool loads (`.dev.vars`). (Step 00)
+- `npx <tool>` runs a package's command, downloading it the first time. (Step 00)
+
+## 6. Git and GitHub
+
+- My fork: `tariqjamil-bwp/learn-mcp-bootcamp`, a fork of `panaversity/learn-mcp`. Never open PRs to the main repo. (Step 00)
+- Each finished step is committed, tagged `step-NN-done` and pushed. (Step 00)
+- **Lightweight vs annotated tags:** `git tag name` makes a lightweight tag. `git push --follow-tags` only pushes **annotated** tags (`git tag -a name -m "msg"`), so push a lightweight tag with `git push origin name`. (Step 00)
+- I commit, tag and push myself. Claude never does. (Step 00)
+
+## 7. MCP concepts
+
+- **Deployment models:** local stdio (the client starts the process on the same machine), MCPB (a bundled local server for files and desktop apps), remote HTTP (reached over the internet). claude.ai and ChatGPT can't start a process on my machine, so this bootcamp builds a **remote server, Streamable HTTP at `/mcp`**. (Step 00)
+- The server uses Cloudflare's stateless `createMcpHandler`, not the deprecated `McpAgent`. (Step 00)
+- Tool pattern: one tool per action while the surface stays small. (Step 00)
+
+## 8. Cloudflare Workers and Wrangler
+
+- Wrangler 4.169.1, logged in with `npx wrangler login`. Credentials live in `~/.config/.wrangler`, outside the repo. (Step 00)
+- Why Workers and TypeScript rather than Python: React widgets are TypeScript anyway, so one language avoids writing schemas twice; Better Auth and the agents SDK are JavaScript; the type checker is a free safety net. Python Workers exist (Pyodide) but not every PyPI package works there. (Step 00)
+
+## 9. Auth and multi-tenancy
+
+_(From Step 04 and Step 07.)_
+
+## 10. MCP Apps and UI
+
+_(From Step 09.)_
+
+## 11. Background work (Durable Objects, Queues, Workflows)
+
+_(From Steps 11 to 14.)_
+
+## 12. Security
+
+- An instruction isn't a permission. Telling Claude "never push" doesn't stop it technically; permission mode, folder access and connected accounts do. Give least access. (Step 00)
+
+## 13. Testing and observability
+
+_(From Step 17.)_
+
+## 14. Working with Claude
+
+- One thread per step in the Claude project. (Step 00)
+- Start a skill by typing `/` and picking it (for example `build-mcp-server`). (Step 00)
+- When TypeScript is unclear, ask: "show me this in Python". (Step 00)
+
+## 15. Business and billing
+
+_(From Step 20.)_
+
+## 16. Mistakes I made (and the fix)
+
+| Step | What I thought | What's right |
+| --- | --- | --- |
+| 00 | `quantity: 2.5` passes and returns stock | `.int()` rejects it, so validation fails before any request |
+| 00 | `await` waits for other parallel operations | It waits for this call's promise to resolve |
+| 00 | 404 is a network failure; wait longer | 404 is the server's answer "not found"; a network failure throws |
+| 00 | A missing repo gives 401 | 404 (401 means not authenticated) |
+| 00 | Local secrets go in `.env` | `.dev.vars` for Workers |
+| 00 | A new terminal loses the env var because of no sudo | `export` lasts only for that shell session |
+| 00 | `--follow-tags` pushes any tag | Only annotated tags; push a lightweight tag by name |
