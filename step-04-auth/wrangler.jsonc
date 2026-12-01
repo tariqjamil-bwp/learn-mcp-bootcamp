@@ -1,0 +1,33 @@
+{
+	// Each step deploys as its own Worker, so earlier steps stay live while graded.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-04",
+	"main": "src/index.ts",
+	// No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true
+	},
+	// Account notes live in Workers KV (step 2 to 4), never in the Worker's memory.
+	// Created with `npx wrangler kv namespace create NOTES`. A KV id is not a secret.
+	"kv_namespaces": [
+		{
+			"binding": "NOTES",
+			"id": "bb0c89c4d39f47bca19ce740b90ce3e1"
+		}
+	],
+	// Plain settings, not secrets. A local .dev.vars value for the same name wins in `wrangler dev`.
+	// BETTER_AUTH_SECRET is a secret: `wrangler secret put` in production, .dev.vars locally.
+	"vars": {
+		"BASE_URL": "https://learn-mcp-step-04.tj-yazman.workers.dev"
+	},
+	// Auth data (users, sessions, companies, roles) lives in D1. A D1 id is not a secret.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-04-auth",
+			"database_id": "c1296549-0808-4251-a1cc-83e34d3e4d79",
+			"migrations_dir": "migrations"
+		}
+	]
+}

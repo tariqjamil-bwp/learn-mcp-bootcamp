@@ -115,11 +115,24 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **Step 01 scripts:** `npm run dev` (local at `http://localhost:8787/mcp`), `npm run typecheck` (`wrangler types && tsc`), `npm test` (Vitest inside workerd), `npm run deploy`. (Step 01)
 - `wrangler types` generates `worker-configuration.d.ts`, the types for `Env` and the runtime. Rerun it after changing `wrangler.jsonc`. (Step 01)
 - `@cloudflare/vitest-pool-workers` is deprecated and renamed to `@cloudflare/vitest-plugin` (`cloudflareTest()` in `vitest.config.ts`). In tests, call the Worker with `exports.default.fetch()` from `cloudflare:workers`, and send a `Host` header. (Step 01)
+- **Per-request setup and AsyncLocalStorage** (Step 04): `env.DB` only exists while a request runs, so `createAuth(env)` builds the auth object per request. To hand "who is calling" to tool code deep inside the MCP library, `AsyncLocalStorage` keeps one value per request (`store.run(identity, () => handler(...))`, `store.getStore()` anywhere below). Python: `contextvars.ContextVar`.
+- **KV `list` is eventually consistent** (Step 04): a new note can take about a minute to show up in `list`, and my `get`/`delete` find notes through the same list. It looked like a bug in Claude ("saved, but the list is empty") and fixed itself. KV suits data that may be a minute stale; business data goes to Neon (step 5). Python: reading a replica that is a little behind the primary.
+- **Plain vars vs secrets** (Step 04): `BASE_URL` is a plain `vars` entry in `wrangler.jsonc`; `BETTER_AUTH_SECRET` is a secret (`wrangler secret put`, `.dev.vars` locally). In `wrangler dev`, `.dev.vars` wins over `vars`.
 - Why Workers and TypeScript rather than Python: React widgets are TypeScript anyway, so one language avoids writing schemas twice; Better Auth and the agents SDK are JavaScript; the type checker is a free safety net. Python Workers exist (Pyodide) but not every PyPI package works there. (Step 00)
 
 ## 9. Auth and multi-tenancy
 
-_(From Step 04 and Step 07.)_
+_(Step 04 below; Step 07 adds the rest.)_
+
+- **OAuth for MCP in plain words** (Step 04): the client calls `/mcp` with no token and gets **401** plus a `WWW-Authenticate` header that points to the *protected resource metadata*. That document names the authorization server. The client reads *its* metadata (authorize, token and jwks URLs), sends me to the **sign-in** page, then **consent**, and swaps the result for an access token. Every later `/mcp` call carries `Authorization: Bearer <token>`. Python picture: a Flask `@login_required` that, instead of a login redirect, answers "401, here is where to log in".
+- **Better Auth with Kysely and D1** (Step 04): Better Auth is the auth library; D1 is Cloudflare's SQLite. Kysely is a small SQL builder that sits between them (`new Kysely({ dialect: new D1Dialect({ database: env.DB }) })`), like SQLAlchemy Core in front of sqlite3. `npx auth@latest generate` writes the table SQL, which I apply with `wrangler d1 migrations apply` (`--local` first, then `--remote` by hand).
+- **JWT access tokens** (Step 04): a signed token the server can check offline against the public keys at `/api/auth/jwks` (signature, issuer, audience = the `/mcp` URL, expiry). Python: `jwt.decode(token, public_key, audience=..., issuer=...)`. It proves *who*; anything that can change should not live in it.
+- **Why the role is read from D1 on every call, not kept in the token** (Step 04): a token is frozen until it expires (about an hour). If an admin is demoted or removed, a role inside the token would stay true for that hour. A one-row lookup per request makes removal take effect on the next call. The company id *is* in the token (`https://stockroom/org`, namespaced so it can't clash), but it is checked against the member table each time, so a stale claim only gives a 403.
+- **Organizations are tenants** (Step 04): the Better Auth organization plugin gives `organization` and `member` tables with a role per member. One company = one tenant. Each user gets a personal company at first sign-in (creator = `admin`; roles are only `member` and `admin`).
+- **Tenant comes from the token, never from arguments** (Step 04): no tool takes `orgId` or `userId`. The server asks `currentIdentity()`. A test lists every tool's input names and fails if one is called org, company, tenant or user id.
+- **Per-user KV key prefix** (Step 04): keys look like `org:<orgId>:user:<userId>:note:<time>:<id>`. List and lookup only scan the caller's prefix. Ids must match `[A-Za-z0-9_-]{1,64}`, so a `:` can't point into someone else's key space. Python: a dict keyed by `(org, user)` where you only ever pass your own tuple.
+- **CIMD vs DCR** (Step 04): both let a new client (Claude, ChatGPT) introduce itself. *Dynamic Client Registration* = the client POSTs to a register endpoint and the server stores it (open door, needs abuse control). *Client ID Metadata Documents* = the client's id **is an https URL**; the server downloads a small JSON from it (name, redirect URIs). The MCP spec prefers CIMD, but it makes the server fetch URLs a stranger chose, so the fetch needs guards (https only, no IP or localhost, no redirects, timeout, size cap).
+- **Isolation: what was and wasn't verified** (Step 04): cross-user and cross-company isolation was reviewed in the code and is covered by automated tests, but it was **not tested live with a second account**, because free Claude accounts cannot add custom connectors. Honest evidence beats a claim.
 
 ## 10. MCP Apps and UI
 
@@ -131,11 +144,16 @@ _(From Steps 11 to 14.)_
 
 ## 12. Security
 
+- **Step 04 review of the auth setup:** (1) the `/mcp` wall checks signature, issuer, audience and the `azp` claim; a forged or malformed bearer gets 401 (tested). (2) CIMD fetch: https only, no IP/localhost/`.internal`, no redirects, 5 s timeout, and the body is read in pieces and stopped at 64 KB. (3) Password guessing: Better Auth rate-limits only in "production mode", which Workers don't report, so I switched `rateLimit` on and set the IP header to `cf-connecting-ip` (without an IP it skips limiting). It counts in memory per Worker instance, a speed bump, not a wall. (4) Change notifications from one company's write would reach every open listener in the Worker, including other companies, so I removed them. (Step 04)
 - An instruction isn't a permission. Telling Claude "never push" doesn't stop it technically; permission mode, folder access and connected accounts do. Give least access. (Step 00)
 
 ## 13. Testing and observability
 
-_(From Step 17.)_
+_(Step 17 adds the rest.)_
+
+- **Test an auth wall without a real login** (Step 04): call the MCP handler directly inside `runAs(identity, ...)` for tool tests, and call the Worker's `fetch` with bad bearer tokens for the 401 wall. Put test-only secrets in the `miniflare.bindings` of `vitest.config.ts` so tests run on a fresh clone. Load the SQL with `import sql from "x.sql?raw"` and apply it with `env.DB.exec`. (Step 04)
+- **Prove a test can fail** (Step 04): I switched the rate limit off, saw the 429 test fail, then switched it back. A test that can't fail proves nothing. Python: `monkeypatch` the setting and watch `pytest` go red.
+- **Mock the network** (Step 04): `vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(...))` for the CIMD fetch tests (redirect, oversize), like `unittest.mock.patch("requests.get")`.
 
 ## 14. Working with Claude
 
@@ -160,3 +178,8 @@ _(From Step 20.)_
 | 00 | `--follow-tags` pushes any tag | Only annotated tags; push a lightweight tag by name |
 | 01 | Inspector server URL `localhost:627/mcp` | The dev server is on port **8787**: `http://localhost:8787/mcp` |
 | 01 | Ran `npx @modelcontextprotocol/inspector` plainly | On this machine use `HOST=localhost npx @modelcontextprotocol/inspector` |
+| 04 | Create the personal company in a "user created" hook | Better Auth made the sign-up session first, so it had no active company. Do it in the **session-create** hook (create the company if none exists, then set `activeOrganizationId` from the member table) |
+| 04 | A saved note that is missing from the list is a code bug | KV `list` lags up to about a minute; the key was there (checked with `wrangler kv key list --remote`). Wait and retry |
+| 04 | Put the role in the access token | Tokens are frozen until expiry; read the role from D1 every request |
+| 04 | `database: {}` (a dummy) is enough for the schema CLI | The CLI inspects the database, so it needs a working `prepare()`; I faked D1 with `node:sqlite` in memory |
+| 04 | Better Auth rate-limits by default | Only in production mode, and only if it can see the caller's IP; on Workers switch it on and use `cf-connecting-ip` |

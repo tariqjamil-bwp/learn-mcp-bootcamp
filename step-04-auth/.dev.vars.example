@@ -1,0 +1,2 @@
+BETTER_AUTH_SECRET=change-me
+BASE_URL=http://localhost:8787
