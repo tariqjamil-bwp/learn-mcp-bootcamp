@@ -39,4 +39,4 @@ https://learn-mcp-step-04.tj-yazman.workers.dev/mcp
 The live second-account check was not done in a client (free Claude accounts cannot add custom connectors). Tenant isolation is proven by the automated tests and by the live Claude and ChatGPT runs for the first account. The tests are: one user's notes are invisible to a same-company user and to another company's user, members are listed only for the admin's own company, and a non-member gets a 403.
 
 ## Defence recording
-Link to be added.
+https://drive.google.com/file/d/1T46uYtg0wKroeiHGwi2vFJtYLKOQ2CL4/view?usp=drive_link
