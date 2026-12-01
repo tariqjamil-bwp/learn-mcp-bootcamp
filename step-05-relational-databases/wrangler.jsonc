@@ -1,0 +1,26 @@
+{
+	// Each step deploys as its own Worker, so earlier steps stay live while graded.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-05",
+	"main": "src/index.ts",
+	// No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true
+	},
+	// Plain settings, not secrets. A local .dev.vars value for the same name wins in `wrangler dev`.
+	// BETTER_AUTH_SECRET and DATABASE_URL (the Neon connection string) are secrets:
+	// `wrangler secret put` in production, .dev.vars locally. Never put them in this file.
+	"vars": {
+		"BASE_URL": "https://learn-mcp-step-05.tj-yazman.workers.dev"
+	},
+	// Auth data (users, sessions, companies, roles) lives in D1. A D1 id is not a secret.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-05-auth",
+			"database_id": "38644b3c-20b9-44f4-a0b1-ad04ab3bc7de",
+			"migrations_dir": "migrations"
+		}
+	]
+}

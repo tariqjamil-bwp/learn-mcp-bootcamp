@@ -67,6 +67,19 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **Order a query runs in:** `FROM`/`JOIN` → `WHERE` (filters rows) → `GROUP BY` + aggregates like `SUM` → `HAVING` (filters groups) → `SELECT`. (Step 00)
 - `WHERE` removes rows **before** grouping, so a customer whose orders all fail the filter disappears from the result. (Step 00)
 - pandas equivalent: `merge` = JOIN, `df[df.total > 100]` = WHERE, `groupby().sum()` = GROUP BY + SUM. (Step 00)
+- **Why a database server, not KV** (Step 05): KV stores one value per key. Sales questions are joins, filters and totals, which SQL answers exactly. Neon is serverless Postgres; the notes in KV are gone. Python: `sqlite3`/SQLAlchemy against Postgres instead of a `dict`.
+- **First normal form (1NF)** (Step 05): one value per cell, and a key for each row. My flat sheet had cells like `'Tea 500g, Sugar 1kg'` (a list stuffed into a string). Fix: one row per product on an order, key `(order_no, product_name)`. Python: a `list` inside one dict value vs one dict per item.
+- **Second normal form (2NF)** (Step 05): in a table with a composite key, every other column depends on the WHOLE key. The city needs only `order_no`; the category needs only `product_name`. Fix: `orders_2nf`, `products_2nf`, `order_lines_2nf`. Python: a dict keyed by `(order_no, product)` where some values only depend on `key[0]`.
+- **Third normal form (3NF)** (Step 05): no column depends on another non-key column. `order_no -> customer_email -> name, city`: name and city describe the customer, so they move to `customers`. Categories become their own table too. Each fact is stored once.
+- **Three anomalies of the flat table** (Step 05): *update* (change one copy of the city, the others stay old: Ali Traders had Lahore and Islamabad), *insert* (cannot record a new product until someone buys it), *delete* (cancelling Okara's only order erased both the customer and the Gift Hamper product). I ran each one in `BEGIN ... ROLLBACK` so nothing was saved.
+- **A copy on purpose** (Step 05): `order_items.unit_price` repeats the catalogue price, which breaks 3NF deliberately: the price charged must not change when `products.list_price` changes. Query `price_vs_list` shows the difference (rice: list 1950, charged 1850 or 1950).
+- **Composite keys with the company** (Step 05): every primary key starts with `org_id`, e.g. `(org_id, order_id)`, and every foreign key includes it: `FOREIGN KEY (org_id, customer_id) REFERENCES customers (org_id, customer_id)`. Postgres itself then refuses an order of company A that points at a customer of company B (I tested this).
+- **Constraints enforce the rules** (Step 05): `NOT NULL`, `CHECK (quantity > 0)`, `UNIQUE (org_id, email)`. Python: Pydantic validators that live in the database, so every caller obeys them.
+- **Migrations** (Step 05): numbered `.sql` files in `db/migrations/`, run in order, once each. My runner records the file name in `public.schema_migrations` and runs each file in one transaction (`BEGIN`/`COMMIT`, `ROLLBACK` on error). A `DO $$ ... RAISE EXCEPTION ... $$` block at the end of a data move checks that totals match, so a migration that loses data fails loudly.
+- **Fixed SQL with parameters** (Step 05): the ten questions are SQL I wrote. Values go in `$1..$4` (company, from, to, limit), never inside the text. Python: `cursor.execute("... WHERE org_id = %s", (org,))`, never an f-string. `WITH p AS (SELECT $1::text AS org, ...)` puts all parameters in one place and gives them types.
+- **Postgres details I met** (Step 05): `numeric` comes back as a string in JS, so I cast sums with `::float8`; `LIMIT` cannot read a column, so `LIMIT (SELECT lim FROM p)`; `ON CONFLICT (org_id, email) DO NOTHING` makes an insert safe to repeat; `GENERATED ALWAYS AS IDENTITY` is the auto-increment id.
+- **Neon** (Step 05): a branch is a copy-on-write copy of a database; each branch has its own host (`ep-...`). The pooled host and the `@neondatabase/serverless` driver work from Workers over HTTPS (`neon()`) or WebSocket (`Pool`). In Node the Pool needs the `ws` package.
+- **PGlite** (Step 05): real Postgres compiled to WebAssembly, in memory. `npm run check:db` uses it to run all migrations and queries with no Neon account.
 
 ## 4. Secrets and environment variables
 
@@ -74,6 +87,10 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **In production:** `npx wrangler secret put NEON_URL` stores it encrypted at Cloudflare. (Step 00)
 - **In code:** `env.NEON_URL` (like `os.environ["NEON_URL"]`). (Step 00)
 - **Leaked a key?** Rotate first: make a new key and revoke the old one. Deleting the commit isn't enough on a public repo. (Step 00)
+- **Two secrets in Step 05** (Step 05): `DATABASE_URL` (the Neon string, includes the password) and `BETTER_AUTH_SECRET`. Locally both go in `.dev.vars`; in production `wrangler secret put`. `wrangler secret list` shows names only, never values.
+- **Pipe a secret in, never print it** (Step 05): `openssl rand -base64 32 | npx wrangler secret put BETTER_AUTH_SECRET`, and `node --env-file=.dev.vars.live -e "process.stdout.write(process.env.DATABASE_URL)" | npx wrangler secret put DATABASE_URL`. The value never appears on screen or in history.
+- **A second env file for the graded database** (Step 05): `.dev.vars.live` is ignored because `.gitignore` has `.dev.vars.*`. Prove it with `git check-ignore -v <path>`. `node --env-file=A --env-file=B`: the later file wins; I load only the live file for live commands, so the dev string can never be used by mistake.
+- **A host name is not a secret, a connection string is** (Step 05): the host `ep-...neon.tech` is fine to share; the `user:password@` part is not.
 
 ## 5. Terminal and shell
 
@@ -86,6 +103,8 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
   4. Server card: Streamable HTTP, URL `http://localhost:8787/mcp`, turn it on → **Tools** → pick a tool → Run.
   5. Ctrl+C in both terminals when done.
 - **Why `HOST=localhost`** (Step 01): my openSUSE sets the env var `HOST=localhost.localdomain`. The Inspector reads `HOST` and serves itself on that name. Browsers only allow `crypto.randomUUID` on secure addresses (https or exactly `localhost`), so the page failed with "crypto.randomUUID is not a function". Setting `HOST=localhost` for that one command fixes it. Check with `echo $HOST`.
+- **`curl` worked but Node `fetch` timed out** (Step 05): Node tries each IP address for only 250 ms by default (`autoSelectFamily`). From Pakistan to Ohio the round trip is longer, so every try timed out. `--network-family-autoselection-attempt-timeout=5000` fixed it. Use `curl -w "%{remote_ip} %{http_code}\n"` and `getent ahostsv4 <host>` to see which address answers. (Step 05)
+- `printf 'A=%s\n' "$(cmd)" >> file` appends a line; `cmd1 | cmd2` feeds cmd1's output to cmd2. (Step 05)
 
 ## 6. Git and GitHub
 
@@ -119,6 +138,11 @@ Per-step results stay in each step's `NOTES.md`. This file is the cross-step ref
 - **KV `list` is eventually consistent** (Step 04): a new note can take about a minute to show up in `list`, and my `get`/`delete` find notes through the same list. It looked like a bug in Claude ("saved, but the list is empty") and fixed itself. KV suits data that may be a minute stale; business data goes to Neon (step 5). Python: reading a replica that is a little behind the primary.
 - **Plain vars vs secrets** (Step 04): `BASE_URL` is a plain `vars` entry in `wrangler.jsonc`; `BETTER_AUTH_SECRET` is a secret (`wrangler secret put`, `.dev.vars` locally). In `wrangler dev`, `.dev.vars` wins over `vars`.
 - Why Workers and TypeScript rather than Python: React widgets are TypeScript anyway, so one language avoids writing schemas twice; Better Auth and the agents SDK are JavaScript; the type checker is a free safety net. Python Workers exist (Pyodide) but not every PyPI package works there. (Step 00)
+- **Each step has its own D1** (Step 05): `npx wrangler d1 create learn-mcp-step-05-auth`, then `npx wrangler d1 migrations apply learn-mcp-step-05-auth --remote`. If the new Worker shared Step 04's D1 id, Step 05 could change the graded Step 04 data.
+- **`wrangler d1 create` offered to edit my config** (Step 05) and added a second, duplicate binding. I kept one `DB` binding with the new id. Always read `wrangler.jsonc` after a tool edits it.
+- **Secrets after the first deploy** (Step 05): deploy first, then `wrangler secret put`. The deploy output lists bindings; secrets are listed by `wrangler secret list`.
+- **A KV namespace was removed** (Step 05): the `NOTES` binding and its tools are gone; business data is in Neon, sign-in data stays in D1.
+- **Mocking a module in workerd tests** (Step 05): `vi.mock("../src/db", () => ({ query: vi.fn() }))` replaces the database with a fake, so the tests can assert which SQL and which company id each tool sends.
 
 ## 9. Auth and multi-tenancy
 
@@ -133,6 +157,11 @@ _(Step 04 below; Step 07 adds the rest.)_
 - **Per-user KV key prefix** (Step 04): keys look like `org:<orgId>:user:<userId>:note:<time>:<id>`. List and lookup only scan the caller's prefix. Ids must match `[A-Za-z0-9_-]{1,64}`, so a `:` can't point into someone else's key space. Python: a dict keyed by `(org, user)` where you only ever pass your own tuple.
 - **CIMD vs DCR** (Step 04): both let a new client (Claude, ChatGPT) introduce itself. *Dynamic Client Registration* = the client POSTs to a register endpoint and the server stores it (open door, needs abuse control). *Client ID Metadata Documents* = the client's id **is an https URL**; the server downloads a small JSON from it (name, redirect URIs). The MCP spec prefers CIMD, but it makes the server fetch URLs a stranger chose, so the fetch needs guards (https only, no IP or localhost, no redirects, timeout, size cap).
 - **Isolation: what was and wasn't verified** (Step 04): cross-user and cross-company isolation was reviewed in the code and is covered by automated tests, but it was **not tested live with a second account**, because free Claude accounts cannot add custom connectors. Honest evidence beats a claim.
+- **The company id is parameter `$1` in every query** (Step 05): `answer_business_question`, `describe_schema` and `compare_designs` ask `currentIdentity()` and pass `orgId` as `$1`. A test sends `org_id: "zed"` as input while signed in as Acme, and `$1` is still `acme`.
+- **The company is in every JOIN too** (Step 05): `JOIN public.order_items oi ON oi.org_id = o.org_id AND ...`. A row of another company can never be reached, even through a wrong foreign key. A static test counts that every table reference has an `org_id` condition.
+- **The flat table has no company** (Step 05, decision): `staging.flat_sales` is a shared, made-up sample, the same for everyone and holding no real customer's data. `compare_designs` runs the flat side on it and the normalized side on the caller's own company, and the tool description says so.
+- **Seeding my company** (Step 05): `npm run seed:live -- <company id>` copies the demo company's rows, with my `org_id`, joined by `org_id`; it refuses `demo` and odd ids, and running it twice adds nothing. The company id comes from `SELECT id, name FROM organization` in D1.
+- **Isolation proven on real Postgres** (Step 05): `npm run check:db` makes a second company, runs all ten questions for both, and fails if either sees the other's rows or if a company that does not exist gets any row.
 
 ## 10. MCP Apps and UI
 
@@ -146,6 +175,7 @@ _(From Steps 11 to 14.)_
 
 - **Step 04 review of the auth setup:** (1) the `/mcp` wall checks signature, issuer, audience and the `azp` claim; a forged or malformed bearer gets 401 (tested). (2) CIMD fetch: https only, no IP/localhost/`.internal`, no redirects, 5 s timeout, and the body is read in pieces and stopped at 64 KB. (3) Password guessing: Better Auth rate-limits only in "production mode", which Workers don't report, so I switched `rateLimit` on and set the IP header to `cf-connecting-ip` (without an IP it skips limiting). It counts in memory per Worker instance, a speed bump, not a wall. (4) Change notifications from one company's write would reach every open listener in the Worker, including other companies, so I removed them. (Step 04)
 - An instruction isn't a permission. Telling Claude "never push" doesn't stop it technically; permission mode, folder access and connected accounts do. Give least access. (Step 00)
+- **Step 05 review of the database tools:** (1) no SQL from the model: it picks a question name from an enum of ten. (2) Values only as parameters, never joined into the text (a test checks only `$1..$4` exist and no `${`). (3) The company comes from the verified token, never from input. (4) A database error is logged, and the model gets a short safe message (a test checks no host or user name leaks). (5) All tools are `readOnlyHint`. (6) `describe_schema` lists only the five business tables, not `schema_migrations`.
 
 ## 13. Testing and observability
 
@@ -154,6 +184,10 @@ _(Step 17 adds the rest.)_
 - **Test an auth wall without a real login** (Step 04): call the MCP handler directly inside `runAs(identity, ...)` for tool tests, and call the Worker's `fetch` with bad bearer tokens for the 401 wall. Put test-only secrets in the `miniflare.bindings` of `vitest.config.ts` so tests run on a fresh clone. Load the SQL with `import sql from "x.sql?raw"` and apply it with `env.DB.exec`. (Step 04)
 - **Prove a test can fail** (Step 04): I switched the rate limit off, saw the 429 test fail, then switched it back. A test that can't fail proves nothing. Python: `monkeypatch` the setting and watch `pytest` go red.
 - **Mock the network** (Step 04): `vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(...))` for the CIMD fetch tests (redirect, oversize), like `unittest.mock.patch("requests.get")`.
+- **Fake the database, check the SQL** (Step 05): with `vi.mock`, `query` records `[sql, params]`. Tests assert the exact SQL of the chosen question and `params[0]` = the caller's company, for two different companies.
+- **Static tests on SQL text** (Step 05): every question has `$1..$4` only, only `SELECT`, no `staging.`, and an `org_id` condition per table. Cheap, and they run without a database.
+- **A real-database test without a server** (Step 05): `scripts/check-db.mjs` loads the migrations into PGlite and runs the real queries. Node 24 can import `.ts` files directly (type stripping), so the script reuses `src/questions.ts`.
+- **The numbers matched on the live server** (Step 05): my local result (Basmati Rice 359,400; October 117,460) equals what Claude reported from the deployed Worker.
 
 ## 14. Working with Claude
 
@@ -183,3 +217,8 @@ _(From Step 20.)_
 | 04 | Put the role in the access token | Tokens are frozen until expiry; read the role from D1 every request |
 | 04 | `database: {}` (a dummy) is enough for the schema CLI | The CLI inspects the database, so it needs a working `prepare()`; I faked D1 with `node:sqlite` in memory |
 | 04 | Better Auth rate-limits by default | Only in production mode, and only if it can see the caller's IP; on Workers switch it on and use `cf-connecting-ip` |
+| 05 | Node `fetch` fails, so Neon is blocked | `curl` reached it (HTTP 400); Node's default 250 ms per-address attempt was too short. Use `--network-family-autoselection-attempt-timeout=5000` |
+| 05 | The Neon "dev" string I copied was for `dev` | The Connect box had a different branch selected; the host `ep-...` showed it was `step-05`. Pick the branch in the drop-down and compare hosts |
+| 05 | `wrangler d1 create` only creates the database | It offered to edit `wrangler.jsonc` and added a duplicate binding. Keep one `DB` binding with the new id |
+| 05 | The copied Step 04 config is ready to deploy | It still pointed at Step 04's D1 id, so a deploy would share its auth data. Create a new D1 for each step |
+| 05 | `.dev.vars` is copied with the code | It is private and never copied; the new one needs `BETTER_AUTH_SECRET` too (typecheck failed on `env.BETTER_AUTH_SECRET`) |

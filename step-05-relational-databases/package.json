@@ -1,0 +1,38 @@
+{
+  "name": "learn-mcp-step-05",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "wrangler types && tsc",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "migrate": "node --network-family-autoselection-attempt-timeout=5000 --env-file=.dev.vars scripts/migrate.mjs",
+    "check:db": "node scripts/check-db.mjs",
+    "seed": "node --network-family-autoselection-attempt-timeout=5000 --env-file=.dev.vars scripts/seed.mjs",
+    "migrate:live": "node --network-family-autoselection-attempt-timeout=5000 --env-file=.dev.vars.live scripts/migrate.mjs",
+    "seed:live": "node --network-family-autoselection-attempt-timeout=5000 --env-file=.dev.vars.live scripts/seed.mjs"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@neondatabase/serverless": "1.2.1",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "kysely": "0.29.9",
+    "kysely-d1": "0.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.10.1",
+    "@electric-sql/pglite": "0.5.17",
+    "@types/node": "26.6.11",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2",
+    "wrangler": "4.169.1",
+    "ws": "8.23.1"
+  }
+}
