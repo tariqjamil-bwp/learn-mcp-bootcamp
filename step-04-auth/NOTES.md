@@ -1,6 +1,6 @@
-https://learn-mcp-step-04.tj-yazman.workers.dev/mcp
-
 # Step 04 notes: sign-in, companies and roles
+
+**Live MCP URL:** https://learn-mcp-step-04.tj-yazman.workers.dev/mcp
 
 ## What I built
 - **Sign-in with Better Auth on D1.** Users, sessions and OAuth data live in a D1 database (`learn-mcp-step-04-auth`).

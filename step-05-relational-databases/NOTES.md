@@ -1,6 +1,6 @@
-https://learn-mcp-step-05.tj-yazman.workers.dev/mcp
-
 # Step 05 notes: relational databases, normal forms and Neon
+
+**Live MCP URL:** https://learn-mcp-step-05.tj-yazman.workers.dev/mcp
 
 ## What I built
 - The Step 04 server (Better Auth on D1, companies, roles) now has its **business data in Neon Postgres**. Sign-in data stays in D1.
