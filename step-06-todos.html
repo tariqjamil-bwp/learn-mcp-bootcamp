@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Step 06 — Production Data Tools Todo List</title>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --fg: #212529;
+      --muted: #6c757d;
+      --accent: #2c3e50;
+      --phase0: #e74c3c;
+      --phase1: #f39c12;
+      --phase2: #3498db;
+      --phase3: #2ecc71;
+      --phase4: #9b59b6;
+      --phase5: #e67e22;
+      --phase6: #1abc9c;
+      --phase7: #95a5a6;
+      --done: #27ae60;
+      --border: #dee2e6;
+      --grid-line: #e9ecef;
+      --phase0-bg: rgba(231,76,60,0.15);
+      --phase1-bg: rgba(243,156,18,0.15);
+      --phase2-bg: rgba(52,152,219,0.15);
+      --phase3-bg: rgba(46,204,113,0.15);
+      --phase4-bg: rgba(155,89,182,0.15);
+      --phase5-bg: rgba(230,126,34,0.15);
+      --phase6-bg: rgba(26,174,156,0.15);
+      --phase7-bg: rgba(149,165,166,0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      padding: 2rem;
+      line-height: 1.5;
+    }
+
+    h1 {
+      color: var(--accent);
+      margin-bottom: 2rem;
+      text-align: center;
+      font-size: 1.5rem;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+
+    .phase {
+      background: white;
+      border: 1px solid var(--grid-line);
+      border-radius: 8px;
+      margin-bottom: 2rem;
+      overflow: hidden;
+    }
+
+    .phase h3 {
+      margin: 0;
+      padding: 0.75rem 1rem;
+      background: var(--grid-line);
+      color: var(--accent);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    .phase0 h3 { background: var(--phase0-bg); color: var(--phase0); border-bottom: 3px solid var(--phase0); }
+    .phase1 h3 { background: var(--phase1-bg); color: var(--phase1); border-bottom: 3px solid var(--phase1); }
+    .phase2 h3 { background: var(--phase2-bg); color: var(--phase2); border-bottom: 3px solid var(--phase2); }
+    .phase3 h3 { background: var(--phase3-bg); color: var(--phase3); border-bottom: 3px solid var(--phase3); }
+    .phase4 h3 { background: var(--phase4-bg); color: var(--phase4); border-bottom: 3px solid var(--phase4); }
+    .phase5 h3 { background: var(--phase5-bg); color: var(--phase5); border-bottom: 3px solid var(--phase5); }
+    .phase6 h3 { background: var(--phase6-bg); color: var(--phase6); border-bottom: 3px solid var(--phase6); }
+    .phase7 h3 { background: var(--phase7-bg); color: var(--phase7); border-bottom: 3px solid var(--phase7); }
+
+    .items { margin: 0; padding: 0; list-style: none; }
+
+    /* Each todo item - number, checkbox, text all on ONE line */
+    .item {
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--grid-line);
+      min-height: 28px;
+      font-size: 0.9rem;
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      gap: 0.3rem 0.8rem;
+      align-items: center;
+    }
+
+    /* Item number - PLAIN number, NOT a hyperlink */
+    .item .item-number {
+      font-weight: 600;
+      color: var(--accent);
+      font-size: 1.1rem;
+      white-space: nowrap;
+    }
+
+    /* Checkbox - same line as number and text */
+    .item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      cursor: pointer;
+      border: 2px solid var(--fg);
+      border-radius: 50%;
+      background: white;
+      margin-right: 0.4rem;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .item input[type="checkbox"]:checked {
+      background: var(--done);
+    }
+
+    .item input[type="checkbox"]:checked::after {
+      content: "";
+      margin: 3px 0 0 3px;
+      border: solid var(--bg);
+      border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+      display: block;
+    }
+
+    .item input[type="checkbox"]:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Text description - takes remaining space */
+    .item span {
+      cursor: default;
+      user-select: none;
+      font-size: inherit;
+      line-height: 1.4;
+    }
+
+    /* Chapter references as plain text (not on numbers) */
+    .item .chapter-ref {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .item .chapter-ref a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .item .chapter-ref a:hover { text-decoration: underline; }
+
+    .critical {
+      background: #fff0f0;
+      border-color: #e74c3c;
+      padding: 0.75rem 1rem;
+      margin: 1rem 0;
+    }
+
+    .critical h4 { margin: 0 0 0.5rem 0; color: #c0392b; font-size: 0.9rem; }
+
+    .note {
+      background: #fffdf6;
+      border-left: 4px solid #f1c40f;
+      padding: 0.5rem 0.75rem;
+      margin: 1rem 0;
+      font-size: 0.85rem;
+      color: #7f8c8d;
+    }
+
+    .note span { font-weight: 600; color: var(--fg); }
+
+    @media (max-width: 500px) {
+      body { padding: 1rem; }
+      .phase h3 { padding: 0.5rem 0.75rem; font-size: 0.75rem; }
+      .phase .items { gap: 0.2rem; }
+      .item { padding: 0.2rem 0; grid-template-columns: auto 1fr; gap: 0.2rem; font-size: 0.75rem; }
+      .item .item-number { font-size: 1rem; }
+      .item input[type="checkbox"] { width: 14px; height: 14px; }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>Step 06 — Production Data Tools on Neon</h1>
+
+<p>Sequential todo list. Plain task numbers (0.1–7.5), checkboxes, and text all on the same line. Agent Factory book chapters referenced in text. <strong>Phase 0 is DONE.</strong></p>
+
+<!-- PHASE 0 -->
+<div class="phase phase0">
+  <h3>Phase 0 — Unblock Neon + D1</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p0-0" checked=""><span class="item-number">0.1</span><span>Neon connection works via API key (ep-morning-shadow project)</span></li>
+    <li class="item"><input type="checkbox" id="p0-1" checked=""><span class="item-number">0.2</span><span>All 4 env files updated (step-05 dev/live + step-06 dev/live)</span></li>
+    <li class="item"><input type="checkbox" id="p0-2" checked=""><span class="item-number">0.3</span><span>step-05 live DATABASE_URL secret re-put via wrangler</span></li>
+    <li class="item"><input type="checkbox" id="p0-3" checked=""><span class="item-number">0.4</span><span>npm run migrate — 6 migrations applied (book: 19.17, stateless server)</span></li>
+    <li class="item"><input type="checkbox" id="p0-4" checked=""><span class="item-number">0.5</span><span>npm run migrate:live — connects with live env (book: 19.9, one company per transaction)</span></li>
+    <li class="item"><input type="checkbox" id="p0-5" checked=""><span class="item-number">0.6</span><span>npm run check:db — ALL checks passed (tenant isolation, seed, queries) (book: 19.10, where guarantee stops)</span></li>
+    <li class="item"><input type="checkbox" id="p0-6" checked=""><span class="item-number">0.7</span><span>npm test — 51/51 inherited tests pass ✓ (book: 19.12, proving data stays apart)</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 1 -->
+<div class="phase phase1">
+  <h3>Phase 1 — Plan before code</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p1-0"><span class="item-number">1.1</span><span>Read 6 book lessons: 19.17, 19.8, 19.9, F3, 19.10, 19.12</span></li>
+    <li class="item"><input type="checkbox" id="p1-1"><span class="item-number">1.2</span><span>Write your plan (Hyperdrive + branches + roles → list/summary tools → write tool → RLS → tests → deploy)</span></li>
+    <li class="item"><input type="checkbox" id="p1-2"><span class="item-number">1.3</span><span>Include how Worker gets company from token and how forTenant works</span></li>
+    <li class="item"><input type="checkbox" id="p1-3"><span class="item-number">1.4</span><span>Send me your plan — I'll review for tenant leaks, transaction scope and missing failure modes</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 2 -->
+<div class="phase phase2">
+  <h3>Phase 2 — Hyperdrive, branches, least privilege</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p2-0"><span class="item-number">2.1</span><span>Switch data layer from neon() to standard Postgres driver through env.HYPERDRIVE.connectionString (add pg dependency) (book: F3, Hyperdrive from zero)</span></li>
+    <li class="item"><input type="checkbox" id="p2-1"><span class="item-number">2.2</span><span>Confirm: local dev uses dev branch; production uses step-06 production branch; owner only runs migrations</span></li>
+    <li class="item"><input type="checkbox" id="p2-2"><span class="item-number">2.3</span><span>Explain why Hyperdrive caching is off and why pooling matters for Workers</span></li>
+    <li class="item"><input type="checkbox" id="p2-3"><span class="item-number">2.4</span><span>Keep D1 auth untouched; only business data moves through Hyperdrive</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 3 -->
+<div class="phase phase3">
+  <h3>Phase 3 — List and summary tools</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p3-0"><span class="item-number">3.1</span><span>list_orders: date range, customer, product filters + cursor pagination; small pages; correct annotations</span></li>
+    <li class="item"><input type="checkbox" id="p3-1"><span class="item-number">3.2</span><span>get_sales_summary: totals by month, product, or customer; bounded result size</span></li>
+    <li class="item"><input type="checkbox" id="p3-2"><span class="item-number">3.3</span><span>Reuse step-05 query logic where it fits; every query must be tenant-scoped</span></li>
+    <li class="item"><input type="checkbox" id="p3-3"><span class="item-number">3.4</span><span>Tests: pagination boundaries, filters, empty results, no cross-company rows</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 4 -->
+<div class="phase phase4">
+  <h3>Phase 4 — Transactional write tool</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p4-0"><span class="item-number">4.1</span><span>create_order: strict Zod validation; insert order + order_items in ONE transaction; copy current product price into unit_price</span></li>
+    <li class="item"><input type="checkbox" id="p4-1"><span class="item-number">4.2</span><span>Destructive/write annotations set correctly; recoverable validation errors</span></li>
+    <li class="item"><input type="checkbox" id="p4-2"><span class="item-number">4.3</span><span>Tests: rollback on bad item, wrong company, unknown product, price snapshot</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 5 -->
+<div class="phase phase5">
+  <h3>Phase 5 — RLS, gaps, data matrix</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p5-0"><span class="item-number">5.1</span><span>ENABLE + FORCE ROW LEVEL SECURITY on every business table</span></li>
+    <li class="item"><input type="checkbox" id="p5-1"><span class="item-number">5.2</span><span>Policy for connector role: USING (org_id = current_setting('app.tenant_id', true)) + same WITH CHECK → fails closed with no tenant</span></li>
+    <li class="item"><input type="checkbox" id="p5-2"><span class="item-number">5.3</span><span>forTenant(ctx, fn): transaction + set_config('app.tenant_id', $1, true) from verified token only; every tool uses it</span></li>
+    <li class="item"><input type="checkbox" id="p5-3"><span class="item-number">5.4</span><span>Close 19.10 gaps: identical "not found" errors, no SECURITY DEFINER, views must be security_invoker, no materialized views, no TRUNCATE for either role, no rows in logs/errors</span></li>
+    <li class="item"><input type="checkbox" id="p5-4"><span class="item-number">5.5</span><span>Data matrix test: one company tries every table and tool; plant 3 bugs (no WHERE, policy without WITH CHECK, query outside forTenant); prove matrix catches each, then remove them</span></li>
+    <li class="item"><input type="checkbox" id="p5-5"><span class="item-number">5.6</span><span>Run the full suite; keep step-04/05 auth and cross-tenant tests green</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 6 -->
+<div class="phase phase6">
+  <h3>Phase 6 — Deploy and prove in clients</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p6-0"><span class="item-number">6.1</span><span>Apply migrations to production branch with owner role</span></li>
+    <li class="item"><input type="checkbox" id="p6-1"><span class="item-number">6.2</span><span>Deploy: npm run deploy; note live URL</span></li>
+    <li class="item"><input type="checkbox" id="p6-2"><span class="item-number">6.3</span><span>Add URL as connector in Claude and ChatGPT</span></li>
+    <li class="item"><input type="checkbox" id="p6-3"><span class="item-number">6.4</span><span>In Claude: page through orders, ask for summary, create an order; screenshot → claude.png</span></li>
+    <li class="item"><input type="checkbox" id="p6-4"><span class="item-number">6.5</span><span>In ChatGPT: same; screenshot → chatgpt.png</span></li>
+    <li class="item"><input type="checkbox" id="p6-5"><span class="item-number">6.6</span><span>Confirm requests went through Hyperdrive (Cloudflare dashboard metrics/logs or query logs)</span></li>
+    <li class="item"><input type="checkbox" id="p6-6"><span class="item-number">6.7</span><span>Crop private details from both screenshots</span></li>
+  </ul>
+</div>
+
+<!-- PHASE 7 -->
+<div class="phase phase7">
+  <h3>Phase 7 — Notes, tag, form</h3>
+  <ul class="items">
+    <li class="item"><input type="checkbox" id="p7-0"><span class="item-number">7.1</span><span>Write NOTES.md starting with live /mcp URL; record RLS design, 3 planted bugs, Hyperdrive, roles, deviations</span></li>
+    <li class="item"><input type="checkbox" id="p7-1"><span class="item-number">7.2</span><span>I'll review NOTES.md and final diff for secrets/tenant leaks before you commit</span></li>
+    <li class="item"><input type="checkbox" id="p7-2"><span class="item-number">7.3</span><span>Read diff, commit, tag step-06-done, push branch + tag (GitHub Desktop)</span></li>
+    <li class="item"><input type="checkbox" id="p7-3"><span class="item-number">7.4</span><span>Update submission form: last step 06, new live URL</span></li>
+    <li class="item"><input type="checkbox" id="p7-4"><span class="item-number">7.5</span><span>Defence: rehearse one tool end-to-end + one tenant-isolation decision (Step 08 is next recorded defence)</span></li>
+  </ul>
+</div>
+
+</div> <!-- .container -->
+
+<footer style="margin-top: 2rem; text-align: center; font-size: 0.85rem; color: var(--muted);">
+  HTML artifact for Step 06 todo tracking. Open in any browser. Plain task numbers (0.1–7.5) — NOT hyperlinked. Checkboxes and text on same line. Agent Factory book chapters referenced in parentheses. Tick checkboxes to mark complete (they fill green).
+</footer>
+
+</body>
+</html>

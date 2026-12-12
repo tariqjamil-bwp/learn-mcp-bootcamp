@@ -1,0 +1,77 @@
+Step 06 — Production Data Tools on Neon
+========================================
+
+Phase 0 — Unblock (DONE)
+-----------------------
+✓ Neon connection works via API key (ep-morning-shadow project)
+✓ All 4 env files updated (step-05 dev/live + step-06 dev/live)
+✓ step-05 live DATABASE_URL secret re-put via wrangler
+✓ npm run migrate — 6 migrations applied
+✓ npm run migrate:live — connects with live env
+✓ npm run check:db — ALL checks passed (tenant isolation, seed, queries)
+✓ npm test — 51/51 inherited tests pass
+
+Phase 1 — Plan before code
+--------------------------
+☐ Read 6 book lessons: 19.17, 19.8, 19.9, F3, 19.10, 19.12
+☐ Write your plan (Hyperdrive + branches + roles → list/summary tools → write tool → RLS → tests → deploy)
+   Include how Worker gets company from token and how forTenant works
+☐ Send me your plan — I'll review for tenant leaks, transaction scope and missing failure modes
+
+Phase 2 — Hyperdrive, branches, least privilege
+----------------------------------------------
+☐ Switch data layer from neon() to standard Postgres driver through env.HYPERDRIVE.connectionString
+   (add pg dependency)
+☐ Confirm: local dev uses dev branch; production uses step-06 production branch; owner only runs migrations
+☐ Explain why Hyperdrive caching is off and why pooling matters for Workers
+☐ Keep D1 auth untouched; only business data moves through Hyperdrive
+
+Phase 3 — List and summary tools
+--------------------------------
+☐ list_orders: date range, customer, product filters + cursor pagination; small pages; correct annotations
+☐ get_sales_summary: totals by month, product, or customer; bounded result size
+☐ Reuse step-05 query logic where it fits; every query must be tenant-scoped
+☐ Tests: pagination boundaries, filters, empty results, no cross-company rows
+
+Phase 4 — Transactional write tool
+----------------------------------
+☐ create_order: strict Zod validation; insert order + order_items in ONE transaction;
+   copy current product price into unit_price
+☐ Destructive/write annotations set correctly; recoverable validation errors
+☐ Tests: rollback on bad item, wrong company, unknown product, price snapshot
+
+Phase 5 — RLS, gaps, data matrix
+---------------------------------
+☐ ENABLE + FORCE ROW LEVEL SECURITY on every business table
+☐ Policy for connector role: USING (org_id = current_setting('app.tenant_id', true))
+   + same WITH CHECK → fails closed with no tenant
+☐ forTenant(ctx, fn): transaction + set_config('app.tenant_id', $1, true) from verified token only;
+   every tool uses it
+☐ Close 19.10 gaps: identical "not found" errors, no SECURITY DEFINER, views must be
+   security_invoker, no materialized views, no TRUNCATE for either role, no rows in logs/errors
+☐ Data matrix test: one company tries every table and tool; plant 3 bugs (no WHERE,
+   policy without WITH CHECK, query outside forTenant); prove matrix catches each, then remove them
+☐ Run the full suite; keep step-04/05 auth and cross-tenant tests green
+
+Phase 6 — Deploy and prove in clients
+-------------------------------------
+☐ Apply migrations to production branch with owner role
+☐ Deploy: npm run deploy; note live URL
+☐ Add URL as connector in Claude and ChatGPT
+☐ In Claude: page through orders, ask for summary, create an order; screenshot → claude.png
+☐ In ChatGPT: same; screenshot → chatgpt.png
+☐ Confirm requests went through Hyperdrive (Cloudflare dashboard metrics/logs or query logs)
+☐ Crop private details from both screenshots
+
+Phase 7 — Notes, tag, form
+--------------------------
+☐ Write NOTES.md starting with live /mcp URL; record RLS design, 3 planted bugs, Hyperdrive, roles, deviations
+☐ I'll review NOTES.md and final diff for secrets/tenant leaks before you commit
+☐ Read diff, commit, tag step-06-done, push branch + tag (GitHub Desktop)
+☐ Update submission form: last step 06, new live URL
+☐ Defence: rehearse one tool end-to-end + one tenant-isolation decision
+   (Step 08 is next recorded defence)
+
+---
+Critical path: Phase 0 Neon fix → D1 → roles → Hyperdrive → Phase 1 plan approved.
+All 43 items sequential. Open HTML artifact for grid layout with horizontal separator lines.
