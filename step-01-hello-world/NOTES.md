@@ -39,3 +39,4 @@ Open the printed `http://localhost:6274?...` link, add `http://localhost:8787/mc
 - The 2026-07-28 spec has no `initialize` handshake. Raw requests (curl, tests) must send `_meta` with `io.modelcontextprotocol/protocolVersion`, `clientCapabilities` and `clientInfo`, plus the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers. Real clients do this themselves.
 - In tests, `exports.default.fetch()` sends no `Host` header, so the test sets `Host: localhost` (the handler rejects requests without one).
 - Experiment: storing the name in a module-level `let` with an `await` in between made the concurrent test fail ("Customer 1" received "Customer 20"). That's the bug the stateless rule prevents.
+
