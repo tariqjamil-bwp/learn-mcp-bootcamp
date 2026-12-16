@@ -34,3 +34,11 @@ Checked on 2026-11-29 (Linux, openSUSE).
 | 5. SQL basics | Not yet on first try; after a walkthrough, correctly traced which rows pass WHERE (orders 10 and 11) and named `orders.customer_id` as the foreign key. Retake after reading | To read: 19.2 (tables, rows, keys), 19.3 Blocks 2 and 3 (JOIN, GROUP BY) |
 | 6. Keeping secrets safe | Mostly: leaked key → rotate first ✅; local file said `.env`, correct is `.dev.vars` (and `wrangler secret put` in production). `.gitignore` ignores `.dev.vars` ✅ | To read: Field guide F1 "The words you will meet" (`.dev.vars`), F6 "Secrets" |
 | 7. Working with Claude in a Claude project | Mostly: project set up with local folder and fork ✅; started a new thread and ran the `build-mcp-server` skill ✅: it answered a remote server over Streamable HTTP at `/mcp` (stdio and MCPB ruled out, since claude.ai and ChatGPT can't launch a local process), with no files edited; Claude's reported permissions did not fully match my settings, so I'm tightening permission mode and unused connectors (an instruction is not a permission) | To read: 12.3 "How do I read a plan?", 12.8 "Practice: permissions, and a plan" |
+
+## Open items before Step 01
+
+- Read lessons 19.2 and 19.3 (SQL).
+
+## Reflections
+
+This step showed me what I mostly already know (Git, terminal, HTTP) and what I don't yet (reading TypeScript, SQL). Knowing that early lets me plan my reading before the steps that need it.
