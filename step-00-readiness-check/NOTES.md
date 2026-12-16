@@ -38,6 +38,11 @@ Checked on 2026-11-29 (Linux, openSUSE).
 ## Open items before Step 01
 
 - Read lessons 19.2 and 19.3 (SQL).
+- Read Field guide F0, F1 and F6
+
+## Reflections
+
+This step showed me what I already know (Git, terminal, HTTP) and what I don't yet (reading TypeScript, SQL). Knowing that early lets me plan my reading before the steps that need it.
 
 ## Reflections
 
