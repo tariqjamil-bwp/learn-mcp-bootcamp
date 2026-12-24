@@ -1,9 +1,12 @@
 // What the three sales tools do. mcp.ts only registers the tools; the work is here.
-// Every function takes the caller's company id (orgId) as its FIRST argument, and passes
-// it to the database as $1. Nothing here reads a company id from tool input.
-import { type Row, query } from "./db";
+// Every function takes the caller's company id (orgId) as its FIRST argument. Nothing here
+// reads a company id from tool input. The company is guarded twice:
+//   1. our SQL filters on it ($1), and
+//   2. forTenant tells Postgres, whose row-level security hides every other company's rows.
+// Queries inside one forTenant run one after another, because they share one connection.
+import { type Query, type Row, forTenant } from "./db";
 import { QUESTIONS, type QuestionName } from "./questions";
-import { COLUMNS_SQL, COMPARE, COMPARE_TOPICS, CONSTRAINTS_SQL, COUNTS_SQL, FLAT_ANOMALIES, type CompareTopic } from "./sales-sql";
+import { COLUMNS_SQL, COMPARE, COMPARE_TOPICS, CONSTRAINTS_SQL, COUNTS_SQL, CREATE_ORDER_SQL, FLAT_ANOMALIES, LIST_ORDERS_SQL, SUMMARY_TOTALS_SQL, type CompareTopic } from "./sales-sql";
 
 export { COMPARE_TOPICS };
 
@@ -13,19 +16,22 @@ const TABLES = ["customers", "categories", "products", "orders", "order_items"] 
 
 export type Filters = { from?: string; to?: string; limit: number };
 
+const runQuestion = (q: Query, orgId: string, name: QuestionName, f: Filters) =>
+  q(QUESTIONS[name].sql, [orgId, f.from ?? null, f.to ?? null, f.limit]);
+
 export async function answerQuestion(orgId: string, name: QuestionName, f: Filters): Promise<Row[]> {
-  return query(QUESTIONS[name].sql, [orgId, f.from ?? null, f.to ?? null, f.limit]);
+  return forTenant(orgId, (q) => runQuestion(q, orgId, name, f));
 }
 
 // ---- describe_schema ----------------------------------------------------------------
 
 export async function describeSchema(orgId: string) {
-  const [columns, constraints, counts] = await Promise.all([
-    query(COLUMNS_SQL),
-    query(CONSTRAINTS_SQL),
-    query(COUNTS_SQL, [orgId]),
-  ]);
-  return { tables: [...TABLES], columns, constraints, rowCounts: counts };
+  return forTenant(orgId, async (q) => ({
+    tables: [...TABLES],
+    columns: await q(COLUMNS_SQL),
+    constraints: await q(CONSTRAINTS_SQL),
+    rowCounts: await q(COUNTS_SQL, [orgId]),
+  }));
 }
 
 // ---- compare_designs ----------------------------------------------------------------
@@ -34,13 +40,15 @@ export async function describeSchema(orgId: string) {
 // customer's real data. The normalized side is always filtered by the caller's company.
 
 export async function compareDesigns(orgId: string, topic: CompareTopic) {
-  const [flat, normalized, severalCities, severalProducts] = await Promise.all([
-    query(COMPARE[topic].flat),
-    query(COMPARE[topic].normalized, [orgId]),
-    query(FLAT_ANOMALIES.customersWithSeveralCities),
-    query(FLAT_ANOMALIES.cellsWithSeveralProducts),
-  ]);
-  return { topic, flat, normalized, anomalies: { customersWithSeveralCities: severalCities, cellsWithSeveralProducts: severalProducts } };
+  return forTenant(orgId, async (q) => ({
+    topic,
+    flat: await q(COMPARE[topic].flat),
+    normalized: await q(COMPARE[topic].normalized, [orgId]),
+    anomalies: {
+      customersWithSeveralCities: await q(FLAT_ANOMALIES.customersWithSeveralCities),
+      cellsWithSeveralProducts: await q(FLAT_ANOMALIES.cellsWithSeveralProducts),
+    },
+  }));
 }
 
 // Plain-words list of where the two designs disagree (computed here, not by the model).
@@ -72,4 +80,103 @@ export function describeDifferences(result: Awaited<ReturnType<typeof compareDes
   if (result.anomalies.cellsWithSeveralProducts.length > 0)
     out.push(`Flat table: ${result.anomalies.cellsWithSeveralProducts.length} cell(s) hold several products in one value (breaks first normal form).`);
   return out;
+}
+
+// ---- list_orders --------------------------------------------------------------------
+// The cursor is the (date, id) of the last order on the page, encoded as one opaque
+// string. It holds no company and no secret, and it only ever travels back as SQL
+// parameters, so a forged cursor can at worst change where the page starts.
+
+export type OrderFilters = { from?: string; to?: string; customer?: string; product?: string; limit: number; cursor?: string };
+
+export function encodeCursor(orderDate: string, orderId: string): string {
+  return btoa(`${orderDate}|${orderId}`).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// Returns null for anything that is not exactly "YYYY-MM-DD|digits".
+export function decodeCursor(cursor: string): { date: string; id: string } | null {
+  try {
+    const text = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
+    const m = /^(\d{4}-\d{2}-\d{2})\|(\d{1,18})$/.exec(text);
+    return m ? { date: m[1]!, id: m[2]! } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Asks for one row more than the page size, only to learn whether another page exists.
+export async function listOrders(orgId: string, f: OrderFilters): Promise<{ orders: Row[]; nextCursor: string | null } | "bad_cursor"> {
+  const c = f.cursor ? decodeCursor(f.cursor) : null;
+  if (f.cursor && !c) return "bad_cursor";
+  const params = [orgId, f.from ?? null, f.to ?? null, f.customer ?? null, f.product ?? null, c?.date ?? null, c?.id ?? null, f.limit + 1];
+  const rows = await forTenant(orgId, (q) => q(LIST_ORDERS_SQL, params));
+  const orders = rows.slice(0, f.limit);
+  const last = orders[orders.length - 1];
+  const nextCursor = rows.length > f.limit && last ? encodeCursor(String(last.order_date), String(last.order_id)) : null;
+  return { orders, nextCursor };
+}
+
+// ---- get_sales_summary --------------------------------------------------------------
+// Totals by month, product or customer. The grouped rows reuse the fixed questions from
+// questions.ts; only the grand totals are new SQL.
+
+const SUMMARY_QUESTION = { month: "monthly_revenue", product: "top_products", customer: "best_customers" } as const;
+export const SUMMARY_GROUPS = ["month", "product", "customer"] as const;
+export type SummaryGroup = (typeof SUMMARY_GROUPS)[number];
+
+export async function salesSummary(orgId: string, by: SummaryGroup, f: Filters) {
+  return forTenant(orgId, async (q) => {
+    const totals = await q(SUMMARY_TOTALS_SQL, [orgId, f.from ?? null, f.to ?? null]);
+    const rows = await runQuestion(q, orgId, SUMMARY_QUESTION[by], f);
+    return { totals: totals[0] ?? { revenue: 0, orders: 0, units: 0 }, rows };
+  });
+}
+
+// ---- create_order -------------------------------------------------------------------
+// forTenant runs everything in ONE transaction: the order row and all its lines are saved together,
+// or nothing is. The checks (unknown customer, unknown product) come BEFORE any insert,
+// so a mistake the user can fix writes nothing at all.
+
+export type NewOrder = { customerEmail: string; items: { product: string; quantity: number }[]; orderDate?: string };
+
+export type CreatedOrder = {
+  orderId: string;
+  orderNo: string;
+  orderDate: string;
+  customer: string;
+  lines: { product: string; quantity: number; unitPrice: number; lineTotal: number }[];
+  total: number;
+};
+
+// A mistake the user can fix: it comes back as a message, not as an exception.
+export async function createOrder(orgId: string, input: NewOrder): Promise<CreatedOrder | { problem: string }> {
+  return forTenant(orgId, async (q) => {
+    const customer = (await q(CREATE_ORDER_SQL.customer, [orgId, input.customerEmail]))[0];
+    if (!customer) return { problem: `No customer with the email ${input.customerEmail} in your company. Check the email, or ask for the customer list first.` };
+
+    const keys = input.items.map((i) => i.product.toLowerCase());
+    const found = await q(CREATE_ORDER_SQL.products, [orgId, keys]);
+    const foundKeys = new Set(found.map((r) => String(r.key)));
+    const missing = input.items.filter((i) => !foundKeys.has(i.product.toLowerCase())).map((i) => i.product);
+    if (missing.length > 0) return { problem: `These products are not in your catalogue: ${missing.join(", ")}. Check the spelling and try again. Nothing was saved.` };
+
+    const order = (await q(CREATE_ORDER_SQL.order, [orgId, customer.customer_id, input.orderDate ?? null]))[0]!;
+    const lines = await q(CREATE_ORDER_SQL.items, [orgId, order.order_id, keys, input.items.map((i) => i.quantity)]);
+
+    const nameById = new Map(found.map((r) => [String(r.product_id), String(r.name)]));
+    const outLines = lines.map((l) => {
+      const quantity = Number(l.quantity);
+      const unitPrice = Number(l.unit_price);
+      return { product: nameById.get(String(l.product_id)) ?? "", quantity, unitPrice, lineTotal: Math.round(quantity * unitPrice * 100) / 100 };
+    });
+    const total = Math.round(outLines.reduce((sum, l) => sum + l.lineTotal, 0) * 100) / 100;
+    return {
+      orderId: String(order.order_id),
+      orderNo: String(order.order_no),
+      orderDate: String(order.order_date),
+      customer: String(customer.name),
+      lines: outLines,
+      total,
+    };
+  });
 }

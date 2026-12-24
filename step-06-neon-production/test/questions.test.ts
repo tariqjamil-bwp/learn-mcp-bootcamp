@@ -32,3 +32,20 @@ describe("the ten business questions", () => {
     });
   }
 });
+
+// The same static guards for the two new queries behind list_orders and get_sales_summary.
+import { LIST_ORDERS_SQL, SUMMARY_TOTALS_SQL } from "../src/sales-sql";
+
+describe("list_orders and get_sales_summary SQL", () => {
+  const cases = { LIST_ORDERS_SQL, SUMMARY_TOTALS_SQL };
+  for (const [name, sql] of Object.entries(cases)) {
+    it(`${name}: company is $1, only SELECTs, every table tied to org_id`, () => {
+      expect(sql).toContain("$1::text AS org");
+      expect(sql).not.toContain("${");
+      expect(sql).not.toMatch(/\b(insert|update|delete|drop|alter|create|truncate|grant)\b/i);
+      const tables = sql.match(/\b(?:FROM|JOIN)\s+public\.\w+/g) ?? [];
+      const orgConditions = sql.match(/\.org_id\s*=\s*/g) ?? [];
+      expect(orgConditions.length).toBeGreaterThanOrEqual(tables.length);
+    });
+  }
+});

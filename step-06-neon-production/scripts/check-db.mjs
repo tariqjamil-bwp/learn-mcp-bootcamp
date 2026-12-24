@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { QUESTIONS, QUESTION_NAMES } from "../src/questions.ts";
 import { SEED_STATEMENTS, checkOrgId } from "./seed-sql.mjs";
-import { COLUMNS_SQL, COMPARE, COMPARE_TOPICS, CONSTRAINTS_SQL, COUNTS_SQL, FLAT_ANOMALIES } from "../src/sales-sql.ts";
+import { COLUMNS_SQL, COMPARE, COMPARE_TOPICS, CONSTRAINTS_SQL, COUNTS_SQL, CREATE_ORDER_SQL, FLAT_ANOMALIES, LIST_ORDERS_SQL, SUMMARY_TOTALS_SQL } from "../src/sales-sql.ts";
 
 const dir = new URL("../db/migrations/", import.meta.url);
 const db = new PGlite();
@@ -87,4 +87,55 @@ assert.equal(mine[0].t, demoTotal[0].t);
 const rivalAfter = JSON.stringify(await q(COUNTS_SQL, ["rival"]));
 assert.deepEqual(JSON.parse(rivalAfter).map((r) => r.rows), [1, 1, 1, 1, 1], "seeding must not touch other companies");
 console.log("ok: seed copies the demo company, twice, without duplicates or leaks");
+// 6. list_orders paging and filters, and the summary totals, against real rows.
+const ordersParams = (org, over = {}) => {
+  const a = { from: null, to: null, cust: null, prod: null, cDate: null, cId: null, lim: 4, ...over };
+  return [org, a.from, a.to, a.cust, a.prod, a.cDate, a.cId, a.lim];
+};
+const allOrders = await q("SELECT count(*)::int AS n FROM public.orders WHERE org_id = 'demo'");
+const seen = [];
+let cursor = { cDate: null, cId: null };
+for (let page = 0; page < 100; page++) {
+  const rows = await q(LIST_ORDERS_SQL, ordersParams("demo", cursor));
+  if (rows.length === 0) break;
+  seen.push(...rows.map((r) => r.order_id));
+  const last = rows[rows.length - 1];
+  cursor = { cDate: last.order_date, cId: last.order_id };
+}
+assert.equal(seen.length, allOrders[0].n, "paging must visit every order exactly once");
+assert.equal(new Set(seen).size, seen.length, "paging must never repeat an order");
+const rivalPage = JSON.stringify(await q(LIST_ORDERS_SQL, ordersParams("rival")));
+assert.doesNotMatch(rivalPage, DEMO_ONLY, "list_orders: the rival company saw demo data");
+assert.doesNotMatch(JSON.stringify(await q(LIST_ORDERS_SQL, ordersParams("demo", { lim: 50 }))), RIVAL_ONLY, "list_orders: the demo company saw rival data");
+assert.equal((await q(LIST_ORDERS_SQL, ordersParams("nobody"))).length, 0, "list_orders: an unknown company got rows");
+assert.equal((await q(LIST_ORDERS_SQL, ordersParams("demo", { cust: "%", lim: 50 }))).length, 0, "a % in a filter must not act as a wildcard");
+const demoTotals = (await q(SUMMARY_TOTALS_SQL, ["demo", null, null]))[0];
+assert.equal(demoTotals.revenue, total, "summary totals must match the total revenue");
+assert.equal((await q(SUMMARY_TOTALS_SQL, ["nobody", null, null]))[0].orders, 0);
+console.log("ok: list_orders paging, filters and summary totals");
+// 7. create_order's four statements, against real rows.
+const buyer = (await q("SELECT email FROM public.customers WHERE org_id = 'demo' ORDER BY customer_id LIMIT 1"))[0].email;
+const goods = await q("SELECT lower(name) AS key, list_price::float8 AS price FROM public.products WHERE org_id = 'demo' ORDER BY product_id LIMIT 2");
+const keys = goods.map((g) => g.key);
+const countOrders = async () => (await q("SELECT count(*)::int AS n FROM public.orders"))[0].n;
+const before = await countOrders();
+const [cust] = await q(CREATE_ORDER_SQL.customer, ["demo", buyer.toUpperCase()]);
+assert.equal((await q(CREATE_ORDER_SQL.products, ["demo", keys])).length, 2);
+await q("BEGIN");
+const [made] = await q(CREATE_ORDER_SQL.order, ["demo", cust.customer_id, null]);
+const madeLines = await q(CREATE_ORDER_SQL.items, ["demo", made.order_id, keys, [3, 1]]);
+await q("COMMIT");
+assert.deepEqual(madeLines.map((l) => [l.quantity, l.unit_price]).sort(), [[3, goods[0].price], [1, goods[1].price]].sort(), "each line must copy the list price");
+assert.equal(await countOrders(), before + 1);
+// A line that breaks a rule (quantity 0) rolls the whole order back.
+await q("BEGIN");
+const [half] = await q(CREATE_ORDER_SQL.order, ["demo", cust.customer_id, null]);
+await assert.rejects(q(CREATE_ORDER_SQL.items, ["demo", half.order_id, keys, [1, 0]]), /check/i);
+await q("ROLLBACK");
+assert.equal(await countOrders(), before + 1, "a failed line must leave no order behind");
+// Another company cannot find the demo company's customer or products, or order for that customer.
+assert.equal((await q(CREATE_ORDER_SQL.customer, ["rival", buyer])).length, 0);
+assert.equal((await q(CREATE_ORDER_SQL.products, ["rival", keys])).length, 0);
+await assert.rejects(q(CREATE_ORDER_SQL.order, ["rival", cust.customer_id, null]), /foreign key/i);
+console.log("ok: create_order saves all or nothing, copies prices, and stays inside one company");
 console.log("ALL CHECKS PASSED");

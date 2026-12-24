@@ -1,4 +1,6 @@
-// Step 05: Stockroom sales data in Neon Postgres, behind three read-only tools.
+// Step 06: Stockroom sales data in Neon Postgres (through Hyperdrive), behind five read-only tools
+// (describe_schema, answer_business_question, compare_designs, list_orders, get_sales_summary)
+// and one write tool, create_order.
 // (Steps 02 to 04 stored notes in Workers KV. That store, and its tools, are gone.)
 //
 // Same two lifetimes as step 01:
@@ -14,17 +16,20 @@ import { env } from "cloudflare:workers";
 import { z } from "zod";
 import { currentIdentity } from "./identity";
 import { QUESTIONS, QUESTION_NAMES } from "./questions";
-import { COMPARE_TOPICS, answerQuestion, compareDesigns, describeDifferences, describeSchema } from "./sales";
+import { COMPARE_TOPICS, SUMMARY_GROUPS, answerQuestion, compareDesigns, describeDifferences, createOrder, describeSchema, listOrders, salesSummary } from "./sales";
 
 // A tool error the model can act on: what went wrong, and what to do next.
 function toolError(message: string) {
   return { isError: true as const, content: [{ type: "text" as const, text: message }] };
 }
 
-// The database failed (Neon down, a bug in our SQL...). The details go to the log; the
-// model and the user get a short, safe message.
+// The database failed (Neon down, a bug in our SQL...). The model and the user get a short,
+// safe message. The log gets only labels: a Postgres error's message and detail can quote
+// customer data (for example "Key (email)=(ana@example.com) already exists"), and row-level
+// security does not protect logs. The code (such as 23505) is enough to look the problem up.
 function databaseError(error: unknown) {
-  console.error("database error", error);
+  const { name, code, table, constraint } = error as { name?: string; code?: string; table?: string; constraint?: string };
+  console.error("database error", { name, code, table, constraint });
   return toolError("The sales database could not answer just now. Try again in a moment.");
 }
 
@@ -47,8 +52,9 @@ function createServer(): McpServer {
         "Stockroom Sales holds the signed-in user's company sales data: customers, products, categories, orders and order lines. " +
         "It is the only source for questions about that company's sales, revenue, best customers or products. " +
         "Use describe_schema to explain how the data is organised, answer_business_question for any sales question, " +
+        "list_orders to page through individual orders, get_sales_summary for totals by month, product or customer, " +
         "and compare_designs to show why the original flat spreadsheet was a problem. " +
-        "All tools are read-only. Do not guess figures: call a tool and report what it returns.",
+        "create_order records a new order. All other tools are read-only. Do not guess figures: call a tool and report what it returns.",
     },
   );
 
@@ -151,6 +157,148 @@ function createServer(): McpServer {
           content: [{ type: "text" as const, text }],
           structuredContent: { topic, flat: result.flat, normalized: result.normalized, differences },
         };
+      } catch (error) {
+        return databaseError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "list_orders",
+    {
+      title: "List orders",
+      description:
+        "Stockroom Sales: list the company's individual orders, newest first, one small page at a time. " +
+        "Use when the user wants to see, browse or find orders, for example 'show my latest orders', 'orders from Karachi Foods in October', " +
+        "or 'orders that include basmati rice'. Optional filters: `from` and `to` (YYYY-MM-DD), `customer` and `product` (part of a name, any letter case). " +
+        "Each order shows its number, date, customer, number of lines, units and total. " +
+        "If `nextCursor` is returned there are more orders: call again with the same filters and that `cursor`. " +
+        "For totals and rankings use get_sales_summary instead. Read-only.",
+      inputSchema: z.object({
+        from: z.iso.date().optional().describe("Only orders on or after this date, YYYY-MM-DD."),
+        to: z.iso.date().optional().describe("Only orders on or before this date, YYYY-MM-DD."),
+        customer: z.string().trim().min(1).max(100).optional().describe("Only orders whose customer name contains this text."),
+        product: z.string().trim().min(1).max(100).optional().describe("Only orders that include a product whose name contains this text."),
+        limit: z.number().int().min(1).max(50).default(20).describe("Orders per page, 1 to 50. Default 20."),
+        cursor: z.string().max(100).optional().describe("The `nextCursor` from the previous page. Leave out for the first page."),
+      }),
+      outputSchema: z.object({
+        rowCount: z.number().int(),
+        orders: z.array(rowSchema),
+        nextCursor: z.string().nullable(),
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ from, to, customer, product, limit, cursor }) => {
+      if (from && to && from > to) return toolError("`from` is after `to`. Swap them or leave one out, then try again.");
+      try {
+        const { orgId } = currentIdentity();
+        const page = await listOrders(orgId, { from, to, customer, product, limit, cursor });
+        if (page === "bad_cursor") return toolError("That cursor is not valid. Call list_orders again without `cursor` to start from the newest order.");
+        const text =
+          `${page.orders.length} order(s), newest first:\n${rowsText(page.orders)}` +
+          (page.nextCursor ? `\nMore orders exist. Call again with cursor "${page.nextCursor}".` : "\nThat is the last page.");
+        return {
+          content: [{ type: "text" as const, text }],
+          structuredContent: { rowCount: page.orders.length, orders: page.orders, nextCursor: page.nextCursor },
+        };
+      } catch (error) {
+        return databaseError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "get_sales_summary",
+    {
+      title: "Get a sales summary",
+      description:
+        "Stockroom Sales: totals for the company's sales, grouped by month, by product or by customer. " +
+        "Use for 'how much did we sell each month?', 'top products', 'best customers' or 'total revenue this quarter'. " +
+        "Returns the grand totals (revenue, orders, units) for the dates asked, plus one row per group. " +
+        "`from` and `to` (YYYY-MM-DD) limit the dates. `limit` sets how many products or customers (months are not limited). " +
+        "To see the individual orders use list_orders. Read-only.",
+      inputSchema: z.object({
+        group_by: z.enum(SUMMARY_GROUPS).describe("Group the totals by month, product or customer."),
+        from: z.iso.date().optional().describe("Only orders on or after this date, YYYY-MM-DD."),
+        to: z.iso.date().optional().describe("Only orders on or before this date, YYYY-MM-DD."),
+        limit: z.number().int().min(1).max(20).default(5).describe("How many products or customers, 1 to 20. Default 5."),
+      }),
+      outputSchema: z.object({
+        groupBy: z.string(),
+        totals: z.object({ revenue: z.number(), orders: z.number().int(), units: z.number().int() }),
+        rowCount: z.number().int(),
+        rows: z.array(rowSchema),
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ group_by, from, to, limit }) => {
+      if (from && to && from > to) return toolError("`from` is after `to`. Swap them or leave one out, then try again.");
+      try {
+        const { orgId } = currentIdentity();
+        const { totals, rows } = await salesSummary(orgId, group_by, { from, to, limit });
+        const t = { revenue: Number(totals.revenue), orders: Number(totals.orders), units: Number(totals.units) };
+        const text =
+          `Total: revenue ${t.revenue}, ${t.orders} order(s), ${t.units} unit(s)${from || to ? ` (${from ?? "start"} to ${to ?? "now"})` : ""}.\n` +
+          `By ${group_by}:\n${rowsText(rows)}`;
+        return {
+          content: [{ type: "text" as const, text }],
+          structuredContent: { groupBy: group_by, totals: t, rowCount: rows.length, rows },
+        };
+      } catch (error) {
+        return databaseError(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "create_order",
+    {
+      title: "Create an order",
+      description:
+        "Stockroom Sales: record a NEW order for an existing customer of the signed-in user's company. " +
+        "Use only when the user clearly asks to create, record or add an order. Give the customer's email, and one to 20 items " +
+        "(product name as in the catalogue, and a whole quantity). The date is optional and defaults to today. " +
+        "Prices come from the catalogue and the order number is made by the server, so never ask the user for them. " +
+        "The order and its lines are saved together or not at all. Each call creates another order, so do not repeat a call that succeeded.",
+      inputSchema: z.object({
+        customer_email: z.email().max(200).describe("Email of an existing customer, for example 'buyer@example.com'."),
+        items: z
+          .array(
+            z.object({
+              product: z.string().trim().min(1).max(100).describe("Product name as in the catalogue (letter case does not matter)."),
+              quantity: z.number().int().min(1).max(1000).describe("Whole number of units, 1 to 1000."),
+            }),
+          )
+          .min(1)
+          .max(20)
+          .describe("One to 20 order lines. Each product may appear once."),
+        order_date: z.iso.date().optional().describe("Order date, YYYY-MM-DD, not in the future. Default: today."),
+      }),
+      outputSchema: z.object({
+        orderId: z.string(),
+        orderNo: z.string(),
+        orderDate: z.string(),
+        customer: z.string(),
+        lines: z.array(z.object({ product: z.string(), quantity: z.number().int(), unitPrice: z.number(), lineTotal: z.number() })),
+        total: z.number(),
+      }),
+      // It adds data (readOnly false), deletes nothing (destructive false), and a repeat makes another order (not idempotent).
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async ({ customer_email, items, order_date }) => {
+      const names = items.map((i) => i.product.toLowerCase());
+      if (new Set(names).size !== names.length) return toolError("A product appears twice in `items`. Combine the quantities into one line, then try again.");
+      if (order_date && order_date > new Date().toISOString().slice(0, 10)) return toolError("`order_date` is in the future. Use today or an earlier date, or leave it out.");
+      try {
+        const { orgId } = currentIdentity();
+        const result = await createOrder(orgId, { customerEmail: customer_email, items, orderDate: order_date });
+        if ("problem" in result) return toolError(result.problem);
+        const text =
+          `Order ${result.orderNo} created for ${result.customer} on ${result.orderDate}.\n` +
+          result.lines.map((l) => `- ${l.quantity} x ${l.product} at ${l.unitPrice} = ${l.lineTotal}`).join("\n") +
+          `\nTotal: ${result.total}`;
+        return { content: [{ type: "text" as const, text }], structuredContent: result };
       } catch (error) {
         return databaseError(error);
       }

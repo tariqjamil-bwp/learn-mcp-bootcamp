@@ -10,7 +10,9 @@ import ws from "ws";
 // Node needs the "ws" package to open the WebSocket that the Neon driver uses.
 neonConfig.webSocketConstructor = ws;
 
-const url = process.env.DATABASE_URL;
+//const url = process.env.DATABASE_URL;
+const url = process.env.MIGRATE_DATABASE_URL ?? process.env.DATABASE_URL;
+
 if (!url) {
   console.error("DATABASE_URL is missing. Add it to .dev.vars first.");
   process.exit(1);

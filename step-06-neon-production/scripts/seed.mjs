@@ -16,16 +16,19 @@ try {
   console.error("Usage: npm run seed -- <your-company-id>");
   process.exit(1);
 }
-if (!process.env.DATABASE_URL) {
+
+const url = process.env.MIGRATE_DATABASE_URL ?? process.env.DATABASE_URL;
+
+if (!url) {
   console.error("DATABASE_URL is missing. Add it to .dev.vars first.");
   process.exit(1);
 }
 
-const { host, pathname } = new URL(process.env.DATABASE_URL);
+const { host, pathname } = new URL(url);
 console.log(`Database: ${host}${pathname}`);
 console.log(`Copying the demo company into: ${orgId}`);
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: url });
 const client = await pool.connect();
 try {
   await client.query("BEGIN");

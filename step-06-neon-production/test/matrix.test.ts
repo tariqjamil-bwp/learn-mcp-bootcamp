@@ -1,0 +1,209 @@
+// THE DATA MATRIX: two companies, every business table, every sales tool, a real Postgres.
+//
+// Acting as one company, it tries each way in and must find nothing of the other's.
+// PGlite is Postgres running in memory: no Neon account, no network, no real data.
+// Only the `pg` driver is replaced, so forTenant, the SQL and the policies are the real ones.
+//
+// The tools are tried twice, because each guard must hold ALONE:
+//   - as the Worker's role: row-level security is on, exactly like production;
+//   - with row-level security skipped: only the WHERE org_id = $1 in our own SQL is left.
+//     (Otherwise a tool that forgot its WHERE would pass, hidden by the second guard.)
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync, readdirSync } from "node:fs";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const pg = vi.hoisted(() => ({ db: null as unknown as import("@electric-sql/pglite").PGlite, role: "stockroom_app" }));
+vi.mock("pg", () => ({
+  // Every Client shares ONE session, like a pooled connection. If one call left its
+  // company behind, the next call here would inherit it, and a test below would fail.
+  Client: class {
+    async connect() { await pg.db.exec(`SET ROLE ${pg.role}`); }
+    query(text: string, params: unknown[] = []) { return pg.db.query(text, params); }
+    async end() { await pg.db.exec("RESET ROLE"); }
+  },
+}));
+import { Client } from "pg";
+import { forTenant } from "../src/db";
+import { runAs } from "../src/identity";
+import { handler } from "../src/mcp";
+import { QUESTION_NAMES } from "../src/questions";
+
+const COMPANIES = [
+  { me: "acme", other: "zed" },
+  { me: "zed", other: "acme" },
+] as const;
+const TABLES = ["customers", "categories", "products", "orders", "order_items"];
+
+// Runs as the database's superuser, to set things up and to see the whole truth.
+const admin = async (sql: string, params: unknown[] = []) => (await pg.db.query<Record<string, unknown>>(sql, params)).rows;
+
+beforeAll(async () => {
+  pg.db = new PGlite();
+  const dir = "db/migrations"; // vitest runs from the step folder
+  for (const file of readdirSync(dir).sort()) await pg.db.exec(readFileSync(`${dir}/${file}`, "utf8"));
+  // A role that skips row-level security, for the second round of the tools.
+  await pg.db.exec("CREATE ROLE rls_skipped BYPASSRLS; GRANT stockroom_app TO rls_skipped;");
+  // Every text of a company contains its marker (secret-acme, secret-zed), so a leak is easy to spot.
+  for (const [org, price] of [["acme", 111], ["zed", 7000]] as const) {
+    const s = `secret-${org}`;
+    await admin("INSERT INTO customers (org_id, name, email, city) VALUES ($1, $2, $3, $2)", [org, s, `${s}@example.com`]);
+    await admin("INSERT INTO categories (org_id, name) VALUES ($1, $2)", [org, s]);
+    await admin("INSERT INTO products (org_id, category_id, name, list_price) SELECT $1, category_id, $2, $3 FROM categories WHERE org_id = $1", [org, s, price]);
+    await admin("INSERT INTO orders (org_id, order_no, customer_id, order_date) SELECT $1, $2, customer_id, '2026-01-15' FROM customers WHERE org_id = $1", [org, s]);
+    await admin(
+      `INSERT INTO order_items (org_id, order_id, product_id, quantity, unit_price)
+       SELECT $1, o.order_id, p.product_id, 1, p.list_price FROM orders o JOIN products p ON p.org_id = o.org_id WHERE o.org_id = $1`, [org]);
+  }
+}, 60_000);
+
+beforeEach(() => { pg.role = "stockroom_app"; });
+
+let nextId = 1;
+async function rpc(method: string, params: Record<string, unknown>, org: string, name?: string) {
+  const _meta = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {},
+    "io.modelcontextprotocol/clientInfo": { name: "vitest", version: "1.0.0" },
+  };
+  const request = new Request("http://localhost/mcp", {
+    method: "POST",
+    headers: {
+      Host: "localhost", "Content-Type": "application/json", Accept: "application/json, text/event-stream",
+      "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": method, ...(name ? { "Mcp-Name": name } : {}),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params: { _meta, ...params } }),
+  });
+  const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
+  const res = await runAs({ userId: `user-${org}`, orgId: org, role: "admin" }, () => handler(request, {} as Env, ctx));
+  const body = (await res.json()) as { result?: Record<string, any> };
+  if (!body.result) throw new Error(JSON.stringify(body));
+  return body.result;
+}
+const callTool = (name: string, args: Record<string, unknown>, org: string) => rpc("tools/call", { name, arguments: args }, org, name);
+
+describe("every business table is locked", () => {
+  it("each public table with an org_id has forced row-level security with USING and WITH CHECK", async () => {
+    // Read from Postgres itself, so a table added later is checked too.
+    const rows = await admin(`
+      SELECT c.relname AS name, c.relrowsecurity AND c.relforcerowsecurity AS forced,
+             (SELECT count(*)::int FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS policies,
+             (SELECT bool_and(p.qual LIKE '%org_id = current_setting(''app.tenant_id''%' AND p.with_check IS NOT DISTINCT FROM p.qual)
+                FROM pg_policies p WHERE p.schemaname = 'public' AND p.tablename = c.relname) AS both_rules
+      FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'org_id'
+      WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')`);
+    expect(rows.map((r) => r.name).sort()).toEqual([...TABLES].sort());
+    for (const r of rows) expect(r, String(r.name)).toMatchObject({ forced: true, policies: 1, both_rules: true });
+  });
+
+  it("the Worker's role has no way around the locks", async () => {
+    const [role] = await admin("SELECT rolsuper, rolbypassrls, rolcreaterole FROM pg_roles WHERE rolname = 'stockroom_app'");
+    expect(role).toEqual({ rolsuper: false, rolbypassrls: false, rolcreaterole: false });
+    // SECURITY DEFINER functions, plain views and materialized views read with their OWNER's rights.
+    const doors = await admin(`
+      SELECT p.oid::regprocedure::text AS door FROM pg_proc p
+      WHERE p.prosecdef AND has_function_privilege('stockroom_app', p.oid, 'EXECUTE')
+      UNION ALL
+      SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND has_table_privilege('stockroom_app', c.oid, 'SELECT')
+        AND (c.relkind = 'm' OR (c.relkind = 'v' AND NOT coalesce(c.reloptions::text ~ 'security_invoker=(true|on|1)', false)))`);
+    expect(doors).toEqual([]);
+  });
+
+  for (const table of TABLES) {
+    it(`${table}: a query with no company set sees nothing`, async () => {
+      await forTenant("acme", (q) => q("SELECT 1")); // a previous call on the same pooled connection
+      const client = new Client();
+      await client.connect();
+      const { rows } = await client.query(`SELECT * FROM ${table}`);
+      await client.end();
+      expect(rows).toEqual([]);
+    });
+
+    it(`${table}: nobody may TRUNCATE it, not even its owner`, async () => {
+      const [r] = await admin(
+        `SELECT count(*)::int AS n FROM pg_class c, aclexplode(c.relacl) g WHERE c.oid = $1::regclass AND g.privilege_type = 'TRUNCATE'`, [`public.${table}`]);
+      expect(r!.n).toBe(0);
+    });
+
+    for (const { me, other } of COMPANIES) {
+      it(`${table}: ${me} can't read, add, change, move or delete ${other}'s rows`, async () => {
+        const before = await admin(`SELECT * FROM ${table} WHERE org_id = $1`, [other]);
+        const seen = await forTenant(me, (q) => q(`SELECT DISTINCT org_id FROM ${table}`)); // no WHERE, on purpose
+        expect(seen).toEqual([{ org_id: me }]);
+        await expect(forTenant(me, (q) => q(`INSERT INTO ${table} (org_id) VALUES ($1)`, [other]))).rejects.toThrow(/row-level security/);
+        await expect(forTenant(me, (q) => q(`UPDATE ${table} SET org_id = $1`, [other]))).rejects.toThrow(/row-level security/);
+        expect(await forTenant(me, (q) => q(`UPDATE ${table} SET org_id = org_id WHERE org_id = $1 RETURNING 1`, [other]))).toEqual([]);
+        expect(await forTenant(me, (q) => q(`DELETE FROM ${table} WHERE org_id = $1 RETURNING 1`, [other]))).toEqual([]);
+        expect(await admin(`SELECT * FROM ${table} WHERE org_id = $1`, [other])).toEqual(before);
+      });
+    }
+  }
+});
+
+// Every sales tool, with every choice it offers. list_company_members reads D1, not Neon,
+// and is covered in tools.test.ts.
+const READS: [string, Record<string, unknown>][] = [
+  ["describe_schema", {}],
+  ...QUESTION_NAMES.map((question): [string, Record<string, unknown>] => ["answer_business_question", { question }]),
+  ...["total_revenue", "revenue_by_city", "product_prices"].map((topic): [string, Record<string, unknown>] => ["compare_designs", { topic }]),
+  ["list_orders", {}],
+  ["list_orders", { customer: "secret", product: "secret" }],
+  ...["month", "product", "customer"].map((group_by): [string, Record<string, unknown>] => ["get_sales_summary", { group_by }]),
+];
+
+it("the matrix covers every tool the server offers", async () => {
+  const { tools } = await rpc("tools/list", {}, "acme");
+  const covered = new Set([...READS.map(([name]) => name), "create_order", "list_company_members"]);
+  expect((tools as { name: string }[]).map((t) => t.name).sort()).toEqual([...covered].sort());
+});
+
+for (const { role, title } of [
+  { role: "stockroom_app", title: "every tool, as the Worker's role" },
+  { role: "rls_skipped", title: "every tool, with row-level security skipped (our own SQL alone)" },
+]) {
+  describe(title, () => {
+    beforeEach(() => { pg.role = role; });
+
+    for (const { me, other } of COMPANIES) {
+      for (const [name, args] of READS) {
+        it(`${name} ${JSON.stringify(args)}: ${me} gets nothing of ${other}'s`, async () => {
+          const r = await callTool(name, { ...args, org_id: other, orgId: other }, me);
+          expect(r.isError, r.content?.[0]?.text).toBeUndefined();
+          expect(JSON.stringify(r)).not.toContain(`secret-${other}`);
+        });
+      }
+
+      // Names can't show a leak inside a SUM or a COUNT, so the numbers are checked exactly.
+      it(`${me}'s totals and row counts are exactly its own`, async () => {
+        const [own] = await admin(
+          "SELECT sum(quantity * unit_price)::float8 AS revenue, count(DISTINCT order_id)::int AS orders, sum(quantity)::int AS units FROM order_items WHERE org_id = $1", [me]);
+        expect((await callTool("get_sales_summary", { group_by: "month" }, me)).structuredContent.totals).toEqual(own);
+        const months = (await callTool("answer_business_question", { question: "monthly_revenue" }, me)).structuredContent.rows;
+        expect(months.reduce((sum: number, m: { revenue: number }) => sum + m.revenue, 0)).toBe(own!.revenue);
+        expect((await callTool("compare_designs", { topic: "total_revenue" }, me)).structuredContent.normalized[0].revenue).toBe(own!.revenue);
+        const orders = (await callTool("list_orders", { limit: 50 }, me)).structuredContent.orders;
+        expect(orders).toHaveLength(own!.orders as number);
+        for (const { table, rows } of (await callTool("describe_schema", {}, me)).structuredContent.rowCounts) {
+          expect(rows, table).toBe((await admin(`SELECT count(*)::int AS n FROM ${table} WHERE org_id = $1`, [me]))[0]!.n);
+        }
+      });
+
+      it(`create_order: ${me} gets the same "not found" for ${other}'s data as for data that doesn't exist`, async () => {
+        const ask = async (email: string, product: string) =>
+          (await callTool("create_order", { customer_email: email, items: [{ product, quantity: 1 }] }, me)).content[0].text.replace(email, "EMAIL").replace(product, "PRODUCT");
+        const mine = `secret-${me}`;
+        const theirs = `secret-${other}`;
+        expect(await ask(`${theirs}@example.com`, mine)).toBe(await ask("nobody@example.com", mine));
+        expect(await ask(`${mine}@example.com`, theirs)).toBe(await ask(`${mine}@example.com`, "no such thing"));
+      });
+
+      it(`create_order: ${me}'s new order lands in ${me} only`, async () => {
+        const count = async (org: string) => (await admin("SELECT count(*)::int AS n FROM orders WHERE org_id = $1", [org]))[0]!.n as number;
+        const [mineBefore, theirsBefore] = [await count(me), await count(other)];
+        const r = await callTool("create_order", { customer_email: `secret-${me}@example.com`, items: [{ product: `secret-${me}`, quantity: 1 }], org_id: other }, me);
+        expect(r.isError, r.content?.[0]?.text).toBeUndefined();
+        expect([await count(me), await count(other)]).toEqual([mineBefore + 1, theirsBefore]);
+      });
+    }
+  });
+}

@@ -1,17 +1,35 @@
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// Run the tests inside the Workers runtime (workerd), using this step's wrangler config.
 export default defineConfig({
-  plugins: [cloudflareTest({
-      wrangler: { configPath: "./wrangler.jsonc" },
-      // A throwaway secret just for tests, so they run on a fresh clone with no .dev.vars.
-      miniflare: {
-        bindings: {
-          BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0000",
-          // Never a real database: the tests replace src/db.ts with a fake.
-          DATABASE_URL: "postgresql://test:test@localhost/test",
+  test: {
+    projects: [
+      {
+        // Most tests run inside the Workers runtime (workerd), using this step's wrangler config.
+        plugins: [cloudflareTest({
+          wrangler: { configPath: "./wrangler.jsonc" },
+          // A throwaway secret just for tests, so they run on a fresh clone with no .dev.vars.
+          miniflare: {
+            bindings: {
+              BETTER_AUTH_SECRET: "test-only-secret-not-used-anywhere-else-0000",
+              // Never a real database: the tests replace src/db.ts with a fake.
+              DATABASE_URL: "postgresql://test:test@localhost/test",
+            },
+          },
+        })],
+        test: { name: "worker", include: ["test/**/*.test.ts"], exclude: ["test/matrix.test.ts"] },
+      },
+      {
+        // The data matrix needs a real Postgres (PGlite), which can't start inside workerd,
+        // so this one file runs in Node. The Workers-only module is replaced by a small stub.
+        resolve: { alias: { "cloudflare:workers": new URL("./test/workers-stub.ts", import.meta.url).pathname } },
+        test: {
+          name: "matrix",
+          environment: "node",
+          include: ["test/matrix.test.ts"],
+          server: { deps: { inline: ["agents"] } },
         },
       },
-    })],
+    ],
+  },
 });

@@ -1,3 +1,4 @@
 BETTER_AUTH_SECRET=change-me
 BASE_URL=http://localhost:8787
 DATABASE_URL=postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require
+MIGRATE_DATABASE_URL=postgresql://OWNER:PASSWORD@HOST/DBNAME?sslmode=require
