@@ -2,7 +2,7 @@ https://learn-mcp-step-08.tj-yazman.workers.dev/mcp
 
 # Step 08 notes: search by meaning (pgvector)
 
-> DRAFT. Everything marked **TODO** has not been done or measured yet. Nothing here is a real-model number until Tariq's own run fills it in.
+> Only the defence recording link (marked **TODO** below) is still missing. Known gaps and unmeasured items are listed under honest gaps.
 
 Defence recording (milestone step): **TODO** link
 
@@ -60,11 +60,12 @@ Defence recording (milestone step): **TODO** link
 
 ## Not done / honest gaps
 - **Rule 3 was not returned for the discount question.** In the live answer above, Claude said the passages didn't say what happens above 25%, but standard discounts rule 3 says no discount may be larger than 25%. Rule 3 was not among the returned passages. **Cause found: the top-3 limit, not the 0.55 cut-off.** Running the live `search_sales_policy` for Tariq's company with a slightly shorter version of the question returned discounts rule 1 (0.739), discounts rule 2 (0.670) and credit-terms rule 5 (0.652): all three are above 0.55, so rule 3 was pushed out by the limit of 3 passages (the off-topic credit-terms rule 5 took the third place). Asking "What is the biggest discount allowed at all?" returns discounts rule 3 first (0.728). It is a recall limit (not a leak): an answer built only from what was returned can be incomplete. **Possible later improvement:** return more passages (a higher `POLICY_LIMIT`), measured against `evals/retrieval.json` first so the abstention behaviour and the answer size do not get worse.
-- Still TODO: the defence recording and its link (top of this file), the first run of the CI workflow on GitHub (it runs after the push; record the result here), and the Neon table and index sizes.
+- **CI:** the first GitHub Actions run passed on commit a9eaad7 (27 Dec 2026): typecheck, tests, `check:db` and the retrieval check with the test embedder were all green, in about a minute and a half. Run: https://github.com/tariqjamil-bwp/learn-mcp-bootcamp/actions/runs/52054227368
+- Still TODO: the defence recording and its link (top of this file).
 - The two companies were checked in different apps (Claude for the first, ChatGPT for the second), so there is no single client showing both side by side.
 - **Product search miss:** for "something to wash plates" the right product (Dish Soap 750ml) came second behind Paper Towels 6-roll (0.583). Only the product's name and category are embedded, because the products table has no description column; a description would give the model more to match on. `PRODUCT_THRESHOLD = 0.45` comes from only five queries (lowest correct top score 0.505, highest off-topic 0.412).
 - Batch size 50 for bge-m3 is a guess from the type definitions, not a measured limit.
-- Real CPU time of a policy upload or a search is unmeasured (sign-in CPU is measured above). Truly parallel uploads were reasoned from Postgres locking and the statement order is tested, but not run as two live transactions.
+- **Unmeasured:** (1) the real CPU time of a policy upload, (2) the real CPU time of a search, and (3) the `/sign-in` page CPU after the lighter-routing redeploy (the 17 ms figure above is from before it). All three need a `wrangler tail` run on the Free plan (10 ms CPU limit). Truly parallel uploads were reasoned from Postgres locking and the statement order is tested, but not run as two live transactions.
 - Upload titles need at least one Latin letter or digit (Urdu-only titles are refused).
 
 ## Lessons
