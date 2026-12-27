@@ -1,0 +1,55 @@
+{
+	// Each step deploys as its own Worker, so earlier steps stay live while graded.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-09",
+	"main": "src/index.ts",
+	// No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true
+	},
+	// Plain settings, not secrets. A local .dev.vars value for the same name wins in `wrangler dev`.
+	// BETTER_AUTH_SECRET is a secret: `wrangler secret put` in production, .dev.vars locally.
+	// The Worker reaches Neon only through Hyperdrive, so it needs no DATABASE_URL.
+	"vars": {
+		"BASE_URL": "https://learn-mcp-step-09.tj-yazman.workers.dev"
+	},
+	// Auth data (users, sessions, companies, roles) lives in D1. A D1 id is not a secret.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-09-auth",
+			"database_id": "a28bf696-a57d-478e-b185-d326fb2b2bde",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Per-company settings cache (step 07). A KV id is not a secret.
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "05031ae5f17a4266b750023178d8b52d"
+		}
+	],
+	// Workers AI: turns text into embeddings (bge-m3) for search by meaning. Billed to the account's free allowance first.
+	"ai": {
+		"binding": "AI"
+	},
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "21baf65bc74744e9b2edd75dcd86d4d5",
+			// Fake placeholder (not a real login): wrangler and `npm test` refuse to start without a
+			// local Postgres URL standing in for Hyperdrive, and it must include a user and password.
+			// Ignored when deployed. Real local dev overrides it with the environment variable
+			// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
+			"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+		},
+		// The enterprise company's own database (stockroom_enterprise). The name must start with
+		// HYPERDRIVE_ and match db_binding in that company's row of the D1 "tenant" table.
+		{
+			"binding": "HYPERDRIVE_ENTERPRISE",
+			"id": "89f9141448d4466a9cd97082aab9534e",
+			"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+		}
+	]
+}
