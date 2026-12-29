@@ -2,7 +2,7 @@ https://learn-mcp-step-10.tj-yazman.workers.dev/mcp
 
 # Step 10 notes: skills over MCP
 
-> Checked live on 2026-12-29 in Claude (web) and ChatGPT. The tools work in both. Skill discovery was **not confirmed** in either client (see client checks and honest gaps).
+> Checked live on 2026-12-29 in Claude (web) and ChatGPT. The tools work in both. Claude shows it used both skills; ChatGPT could not find them (see client checks and honest gaps).
 
 Defence recording (required at step 10): link pending, to be added by Tariq in his own words.
 
@@ -37,9 +37,9 @@ Defence recording (required at step 10): link pending, to be added by Tariq in h
 | Connector connects, tools listed | yes | yes |
 | `update_company_playbook` saves the playbook (version 1) | yes (`claude-Screenshot_20261229_104342.png`) | not tried |
 | "Prepare the monthly sales review" calls `get_sales_summary` (by month, product, customer) and draws the screens | yes (`claude.png`: November 2026 revenue 81,960, 9 orders, 133 units; October 117,460) | yes (`chatgpt.png`) |
-| The client finds and uses the skills | **not confirmed** (screenshots show the tool calls but no skill approval or skill read) | **no**: ChatGPT said it could not find the skill or the playbook |
+| The client finds and uses the skills | **yes**: `claude.png` shows the line "Used the Monthly sales review and Company playbook skills" before the tool calls | **no**: ChatGPT said it could not find the skill or the playbook |
 
 ## Honest gaps
-- The MCP extension matrix lists ChatGPT's skills support as partial, and I have not seen Claude web read the skills from this server. The skills are served and tested at the protocol level, but I did not capture a client reading them.
+- The MCP extension matrix lists ChatGPT's skills support as partial, which matches what we saw: ChatGPT could not find the skills, so it relies on the tools and the server instructions. Claude web showed it using both skills in one run. I did not capture the skill approval prompt or the text Claude read, so what the skill changed in its answer is not shown.
 - No second-company live test, and no live check that a member is refused by `update_company_playbook` (covered only by tests).
 - The Python study twin for this step is not written yet (`python/` is git-ignored and not submitted).
