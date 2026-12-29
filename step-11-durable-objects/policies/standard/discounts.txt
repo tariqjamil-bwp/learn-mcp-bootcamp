@@ -1,0 +1,6 @@
+# Discount policy
+1. A salesperson may give a discount of up to 15% on any order without asking a manager.
+2. A discount above 15% and up to 25% needs written approval from a sales manager.
+3. No discount may be larger than 25%, whatever the size of the order.
+4. A new customer's first order may receive an extra 5% welcome discount, within the 15% limit.
+5. Discounts cannot be combined with a clearance price.

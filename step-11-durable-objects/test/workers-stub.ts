@@ -1,0 +1,60 @@
+// Stands in for "cloudflare:workers" when test/matrix.test.ts runs in Node.
+// A tiny in-memory stand-in for a KV namespace (get, put, delete), enough for the settings cache.
+const kvData = new Map<string, string>();
+const SETTINGS_KV = {
+  async get(key: string, type?: string) {
+    const raw = kvData.get(key);
+    return raw === undefined ? null : type === "json" ? JSON.parse(raw) : raw;
+  },
+  async put(key: string, value: string) { kvData.set(key, value); },
+  async delete(key: string) { kvData.delete(key); },
+  _keys: () => [...kvData.keys()],
+};
+// In-memory stand-in for a Durable Object's storage (get, put, delete, alarm).
+class FakeStorage {
+  private data = new Map<string, unknown>();
+  alarmAt: number | null = null;
+  async get(key: string) { return structuredClone(this.data.get(key)); }
+  async put(key: string, value: unknown) { this.data.set(key, structuredClone(value)); }
+  async delete(key: string) { return this.data.delete(key); }
+  async setAlarm(at: number) { this.alarmAt = at; }
+  async deleteAlarm() { this.alarmAt = null; }
+}
+// A tiny stand-in for the USER_STATE namespace: one real UserState per name, kept in memory.
+// The class is imported when first used, because src/user-state.ts itself imports this file.
+const userStates = new Map<string, { storage: FakeStorage; instance: Promise<Record<string, (...a: unknown[]) => unknown>> }>();
+function userState(name: string) {
+  let entry = userStates.get(name);
+  if (!entry) {
+    const storage = new FakeStorage();
+    const instance = import("../src/user-state").then(({ UserState }) => new UserState({ storage } as never, {} as never) as never);
+    entry = { storage, instance };
+    userStates.set(name, entry);
+  }
+  return entry;
+}
+const USER_STATE = {
+  idFromName: (name: string) => name,
+  get: (name: string) => new Proxy({}, { get: (_t, method: string) => async (...args: unknown[]) => { const inst = await userState(name).instance; return inst[method]!(...args); } }),
+  // Test helpers (not part of Cloudflare's API).
+  _names: () => [...userStates.keys()],
+  _storage: (name: string) => userState(name).storage,
+  _reset: () => userStates.clear(),
+};
+export const env = {
+  USER_STATE,
+  HYPERDRIVE: { connectionString: "postgres://shared (not real: the tests replace pg with PGlite)" },
+  // A fake dedicated database for tests/tenancy: its own binding, its own connection string.
+  HYPERDRIVE_ENTERPRISE: { connectionString: "postgres://enterprise (not real: the tests replace pg with PGlite)" },
+  HYPERDRIVE_BIG: { connectionString: "postgres://dedicated-big (not real: the tests replace pg with PGlite)" },
+  SETTINGS_KV,
+  // Search tests use the deterministic embedder, never the real model.
+  EMBEDDER: "test",
+};
+// A Durable Object base class that keeps what Cloudflare would give it: its ctx (storage, alarm) and env.
+export class DurableObject {
+  constructor(public ctx: unknown, public env: unknown) {}
+}
+export class RpcTarget {}
+export class WorkerEntrypoint {}
+export class WorkflowEntrypoint {}

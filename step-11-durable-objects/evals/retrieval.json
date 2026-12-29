@@ -1,0 +1,29 @@
+{
+  "about": "Retrieval questions for step 08. Questions are in a salesperson's own words, not copied from the rules. 'standard' = the 15% discount company, 'strict' = the 5% company. expect is the document id and rule number that should be found, or 'abstain' when the policies say nothing.",
+  "questions": [
+    { "id": "S1", "company": "standard", "question": "How much discount can I give a customer without asking my manager first?", "expect": { "document": "discounts", "line": 1 } },
+    { "id": "S2", "company": "standard", "question": "A customer wants 20% off a big order. What do I need before I agree?", "expect": { "document": "discounts", "line": 2 } },
+    { "id": "S3", "company": "standard", "question": "A buyer opened the box and wants his money back after ten days. Is that allowed?", "expect": { "document": "returns", "line": 2 } },
+    { "id": "S4", "company": "standard", "question": "The frozen chicken was delivered fine but the customer doesn't want it. Can he send it back?", "expect": { "document": "returns", "line": 3 } },
+    { "id": "S5", "company": "standard", "question": "Can a brand new client buy on credit, or do they pay first?", "expect": { "document": "credit-terms", "line": 2 } },
+    { "id": "S6", "company": "standard", "question": "Which restaurant is good for a client lunch in Lahore?", "expect": "abstain" },
+    { "id": "T1", "company": "strict", "question": "How much discount can I give a customer without asking my manager first?", "expect": { "document": "discounts", "line": 1 } },
+    { "id": "T2", "company": "strict", "question": "A customer is asking for 8% off. Do I need sign-off from anyone?", "expect": { "document": "discounts", "line": 2 } },
+    { "id": "T3", "company": "strict", "question": "He opened the packaging, it works fine, but he changed his mind. Can I take it back?", "expect": { "document": "returns", "line": 2 } },
+    { "id": "T4", "company": "strict", "question": "How quickly do we have to report a delivery that arrived broken?", "expect": { "document": "returns", "line": 4 } },
+    { "id": "T5", "company": "strict", "question": "How far behind on an invoice can a customer be before we stop taking their orders?", "expect": { "document": "credit-terms", "line": 4 } },
+    { "id": "T6", "company": "strict", "question": "How do I reset the password on my laptop?", "expect": "abstain" }
+  ],
+  "products": [
+    { "query": "1kg", "expect": ["Chicken Nuggets 1kg", "Frozen Peas 1kg", "Sugar 1kg"] },
+    { "query": "12-pack", "expect": ["Mineral Water 12-pack"] },
+    { "query": "750ml", "expect": ["Dish Soap 750ml"] }
+  ],
+  "productMeaning": [
+    { "query": "something to wash plates", "expect": "Dish Soap 750ml" },
+    { "query": "a present for a wedding", "expect": "Gift Hamper Deluxe" },
+    { "query": "a hot drink to have in the morning", "expect": "Tea 500g" },
+    { "query": "a laptop for programming", "expect": null },
+    { "query": "tyres for a truck", "expect": null }
+  ]
+}
