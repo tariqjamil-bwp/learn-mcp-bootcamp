@@ -1,0 +1,14 @@
+{
+  "test": {
+    "found": 5,
+    "abstain": 1,
+    "threshold": 0.2,
+    "recorded": "2026-12-27"
+  },
+  "real": {
+    "found": 10,
+    "abstain": 2,
+    "threshold": 0.55,
+    "recorded": "2026-12-27"
+  }
+}
