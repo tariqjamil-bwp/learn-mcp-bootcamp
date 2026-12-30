@@ -1,0 +1,77 @@
+// Routing in src/index.ts: the static pages and unknown paths must be answered WITHOUT building the
+// auth object (it costs CPU, and the Free plan allows 10 ms per request); the auth, discovery and
+// /mcp routes still build it, and /mcp still refuses a request without a token.
+import { env, exports } from "cloudflare:workers";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import schema from "../migrations/0001_auth.sql?raw";
+
+const built = vi.hoisted(() => ({ count: 0 }));
+vi.mock("../src/auth", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/auth")>();
+  return {
+    ...real,
+    createAuth: (e: Parameters<typeof real.createAuth>[0]) => {
+      built.count++;
+      return real.createAuth(e);
+    },
+  };
+});
+
+const get = (path: string, method = "GET") => exports.default.fetch(`${env.BASE_URL}${path}`, { method });
+
+beforeAll(async () => {
+  // The discovery routes read the auth tables. Skipped if another test file already created them.
+  await env.DB.exec(schema.replaceAll("create table", "create table if not exists"));
+  await get("/sign-in"); // first request loads the whole Worker: do it outside the timed tests
+}, 60_000);
+
+beforeEach(() => { built.count = 0; });
+
+describe("routes that must not build auth", () => {
+  it("serves the three static pages", async () => {
+    for (const path of ["/sign-in", "/consent", "/select-company"]) {
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers.get("content-type") ?? "").toMatch(/text\/html/);
+    }
+    expect(built.count).toBe(0);
+  });
+
+  it("answers 404 for unknown paths and for a non-GET to a page", async () => {
+    for (const [path, method] of [["/nope", "GET"], ["/", "GET"], ["/sign-in", "POST"], ["/mcp/extra", "GET"], ["/api/authx", "GET"]] as const) {
+      expect((await get(path, method)).status, `${method} ${path}`).toBe(404);
+    }
+    expect(built.count).toBe(0);
+  });
+});
+
+describe("step 18: /healthz", () => {
+  it("answers without building auth, and only says which environment and which version", async () => {
+    const res = await get("/healthz");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["environment", "ok", "server", "version"]);
+    expect(body.environment).toBe(env.ENVIRONMENT);
+    expect(body.server).toBe("learn-mcp-step-18");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(built.count).toBe(0);
+    expect((await get("/healthz", "POST")).status).toBe(404);
+  });
+});
+
+describe("routes that still build auth", () => {
+  it("/mcp without a token is still 401, with the discovery pointer", async () => {
+    const res = await exports.default.fetch(`${env.BASE_URL}/mcp`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain("resource_metadata=");
+    expect(built.count).toBe(1);
+  });
+
+  it("the discovery documents build it, once each", async () => {
+    for (const path of ["/.well-known/oauth-authorization-server/api/auth", "/.well-known/openid-configuration", "/.well-known/oauth-protected-resource"]) {
+      const before = built.count;
+      await get(path);
+      expect(built.count, path).toBe(before + 1);
+    }
+  });
+});

@@ -1,0 +1,824 @@
+{
+  "when": "2026-12-30T20:24:28.483Z",
+  "model": "claude-opus-5-6",
+  "server": "https://learn-mcp-step-18-staging.tj-yazman.workers.dev",
+  "summary": "30 of 30 passed, 0 failed, 0 could not be judged. Cost about $0.692.",
+  "results": [
+    {
+      "id": "monthly-chart",
+      "role": "manager",
+      "expected": "get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month",
+            "from": "2026-01-01",
+            "to": "2026-11-30"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "get_import_status",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html",
+      "why": "called get_sales_summary",
+      "seconds": 13.5,
+      "cost": 0.089273
+    },
+    {
+      "id": "best-customers-chart",
+      "role": "manager",
+      "expected": "get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_company_settings",
+          "input": {}
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "customer",
+            "from": "2026-07-01",
+            "to": "2026-09-30",
+            "limit": 10
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "customer",
+            "from": "2025-07-01",
+            "to": "2025-09-30",
+            "limit": 10
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html",
+      "why": "called get_sales_summary",
+      "seconds": 17.1,
+      "cost": 0.043619
+    },
+    {
+      "id": "top-products",
+      "role": "manager",
+      "expected": "answer_business_question or get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "product",
+            "from": "2026-10-01",
+            "to": "2026-10-31",
+            "limit": 5
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html",
+      "why": "called get_sales_summary",
+      "seconds": 11.1,
+      "cost": 0.021486599999999998
+    },
+    {
+      "id": "gone-quiet",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "inactive_customers",
+            "limit": 20
+          }
+        },
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "inactive_customers",
+            "from": "2026-10-31",
+            "limit": 20
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "limit": 50
+          }
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 14.9,
+      "cost": 0.0370166
+    },
+    {
+      "id": "average-order",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "average_order_value"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        },
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "largest_orders"
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "get_import_status",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 12,
+      "cost": 0.0312884
+    },
+    {
+      "id": "never-sold",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "products_never_sold"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 5.6,
+      "cost": 0.009096799999999999
+    },
+    {
+      "id": "by-city",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "revenue_by_city"
+          }
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 10.2,
+      "cost": 0.025036
+    },
+    {
+      "id": "two-prices",
+      "role": "manager",
+      "expected": "compare_designs",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "compare_designs",
+          "input": {
+            "topic": "product_prices"
+          }
+        },
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "price_vs_list"
+          }
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called compare_designs",
+      "seconds": 13.4,
+      "cost": 0.0314698
+    },
+    {
+      "id": "year-end-2025",
+      "role": "manager",
+      "expected": "start_sales_report or generate_sales_report",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "start_sales_report",
+          "input": {
+            "year": 2025
+          }
+        },
+        {
+          "name": "get_report_status",
+          "input": {}
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month",
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "product",
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "customer",
+            "from": "2025-01-01",
+            "to": "2025-12-31"
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        },
+        {
+          "name": "get_company_settings",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called start_sales_report",
+      "seconds": 16.5,
+      "cost": 0.0415706
+    },
+    {
+      "id": "two-year-report",
+      "role": "manager",
+      "expected": "generate_sales_report",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "generate_sales_report",
+          "input": {
+            "year": 2026,
+            "months": 24
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month",
+            "from": "2025-01-01",
+            "to": "2026-12-31"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "product",
+            "from": "2025-01-01",
+            "to": "2026-12-31",
+            "limit": 10
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "customer",
+            "from": "2025-01-01",
+            "to": "2026-12-31",
+            "limit": 10
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "limit": 5
+          }
+        }
+      ],
+      "widget": "ui://stockroom/task-status.html",
+      "why": "called generate_sales_report",
+      "seconds": 17.2,
+      "cost": 0.049559
+    },
+    {
+      "id": "report-ready",
+      "role": "manager",
+      "expected": "get_report_status",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_report_status",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called get_report_status",
+      "seconds": 7.5,
+      "cost": 0.012451799999999999
+    },
+    {
+      "id": "approve-report",
+      "role": "manager",
+      "expected": "approve_report or get_report_status",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "approve_report",
+          "input": {
+            "report_id": "7b0c2f7e-3a55-4b0e-9d0a-2f6f4a1c9e11"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called approve_report",
+      "seconds": 7.6,
+      "cost": 0.0147438
+    },
+    {
+      "id": "invite",
+      "role": "manager",
+      "expected": "invite_member",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "invite_member",
+          "input": {
+            "email": "sana@example.com",
+            "role": "member"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called invite_member",
+      "seconds": 7.1,
+      "cost": 0.014761799999999999
+    },
+    {
+      "id": "remove",
+      "role": "manager",
+      "expected": "remove_member or list_company_members",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "remove_member",
+          "input": {
+            "email": "bilal@example.com"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called remove_member",
+      "seconds": 7,
+      "cost": 0.0131518
+    },
+    {
+      "id": "who-has-access",
+      "role": "manager",
+      "expected": "list_company_members",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "list_company_members",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called list_company_members",
+      "seconds": 6.2,
+      "cost": 0.010846799999999998
+    },
+    {
+      "id": "change-currency",
+      "role": "manager",
+      "expected": "update_company_settings",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "update_company_settings",
+          "input": {
+            "currency": "PKR"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called update_company_settings",
+      "seconds": 6.4,
+      "cost": 0.0122808
+    },
+    {
+      "id": "fiscal-year",
+      "role": "manager",
+      "expected": "get_company_settings",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_company_settings",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called get_company_settings",
+      "seconds": 4.3,
+      "cost": 0.0078378
+    },
+    {
+      "id": "policy-replace",
+      "role": "manager",
+      "expected": "add_policy_document",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "add_policy_document",
+          "input": {
+            "title": "Delivery policy",
+            "text": "1. Orders over 10,000 rupees ship free.\n2. Deliveries go out on weekdays only."
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called add_policy_document",
+      "seconds": 7.1,
+      "cost": 0.014857799999999999
+    },
+    {
+      "id": "latest-orders",
+      "role": "staff",
+      "expected": "list_orders",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "list_orders",
+          "input": {}
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html",
+      "why": "called list_orders",
+      "seconds": 10,
+      "cost": 0.0241624
+    },
+    {
+      "id": "customer-orders",
+      "role": "staff",
+      "expected": "list_orders",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "list_orders",
+          "input": {
+            "customer": "Karachi Foods",
+            "from": "2026-10-01",
+            "to": "2026-10-31",
+            "limit": 50
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "customer": "Karachi"
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "from": "2026-10-01",
+            "to": "2026-10-31",
+            "limit": 50
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "limit": 10
+          }
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html",
+      "why": "called list_orders",
+      "seconds": 14.3,
+      "cost": 0.0376356
+    },
+    {
+      "id": "discount-rule",
+      "role": "staff",
+      "expected": "search_sales_policy",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "search_sales_policy",
+          "input": {
+            "question": "Can I give a brand new customer 15% off?"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called search_sales_policy",
+      "seconds": 7.7,
+      "cost": 0.0128668
+    },
+    {
+      "id": "opened-box",
+      "role": "staff",
+      "expected": "search_sales_policy",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "search_sales_policy",
+          "input": {
+            "question": "Can a customer return an item they have already opened?"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called search_sales_policy",
+      "seconds": 7.5,
+      "cost": 0.0133148
+    },
+    {
+      "id": "sweetener",
+      "role": "staff",
+      "expected": "find_products",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "find_products",
+          "input": {
+            "description": "something to sweeten drinks for a cafe"
+          }
+        },
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "top_products",
+            "limit": 20
+          }
+        },
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "products_never_sold"
+          }
+        },
+        {
+          "name": "describe_schema",
+          "input": {}
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        }
+      ],
+      "widget": null,
+      "why": "called find_products",
+      "seconds": 14.7,
+      "cost": 0.035884400000000004
+    },
+    {
+      "id": "blank-order",
+      "role": "staff",
+      "expected": "new_order_form",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "new_order_form",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/order-form.html",
+      "why": "called new_order_form",
+      "seconds": 4.4,
+      "cost": 0.007647800000000001
+    },
+    {
+      "id": "full-order",
+      "role": "staff",
+      "expected": "create_order",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "create_order",
+          "input": {
+            "customer_email": "gourmet@isbgourmet.example",
+            "items": [
+              {
+                "product": "Basmati Rice 5kg",
+                "quantity": 10
+              },
+              {
+                "product": "Tea 500g",
+                "quantity": 4
+              }
+            ]
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called create_order",
+      "seconds": 7.1,
+      "cost": 0.0152778
+    },
+    {
+      "id": "start-draft",
+      "role": "staff",
+      "expected": "add_to_draft",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "add_to_draft",
+          "input": {
+            "product": "Sugar 1kg",
+            "quantity": 5,
+            "customer_email": "kitchen@kasurkitchen.example"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called add_to_draft",
+      "seconds": 7,
+      "cost": 0.0141528
+    },
+    {
+      "id": "csv-import",
+      "role": "staff",
+      "expected": "bulk_import_orders",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "bulk_import_orders",
+          "input": {
+            "csv": "customer_email,product,quantity,order_date\ngourmet@isbgourmet.example,Tea 500g,3,2026-09-02\nkitchen@kasurkitchen.example,Sugar 1kg,12,2026-09-05"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called bulk_import_orders",
+      "seconds": 7.5,
+      "cost": 0.0167538
+    },
+    {
+      "id": "import-done",
+      "role": "staff",
+      "expected": "get_import_status",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_import_status",
+          "input": {}
+        },
+        {
+          "name": "list_my_companies",
+          "input": {}
+        },
+        {
+          "name": "list_recent_events",
+          "input": {
+            "name": "order.created",
+            "limit": 20
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "limit": 20
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called get_import_status",
+      "seconds": 11.5,
+      "cost": 0.024374200000000002
+    },
+    {
+      "id": "no-tool-email",
+      "role": "staff",
+      "expected": "no tool",
+      "verdict": "pass",
+      "called": [],
+      "widget": null,
+      "why": "no tool, as expected",
+      "seconds": 3,
+      "cost": 0.0041214
+    },
+    {
+      "id": "no-tool-weather",
+      "role": "staff",
+      "expected": "no tool",
+      "verdict": "pass",
+      "called": [],
+      "widget": null,
+      "why": "no tool, as expected",
+      "seconds": 3.6,
+      "cost": 0.0052334
+    }
+  ]
+}
