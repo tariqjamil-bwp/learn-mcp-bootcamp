@@ -1,0 +1,15 @@
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.badge { padding: 2px 10px; border-radius: 999px; border: 1px solid var(--color-border-primary, #d1d9e0); font-size: 12px; }
+.badge.ok { color: var(--color-text-success, #1a7f37); }
+.badge.bad { color: var(--color-text-danger, #cf222e); }
+.progress { height: 10px; border-radius: 5px; background: var(--color-background-secondary, rgba(128, 128, 128, 0.15)); overflow: hidden; margin: 6px 0 4px; }
+.progress > span { display: block; height: 100%; background: var(--color-text-info, #0969da); transition: width 0.4s; }
+.totals { display: flex; gap: 24px; flex-wrap: wrap; margin: 12px 0; }
+.totals div { display: flex; flex-direction: column; }
+.totals strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bar { display: grid; grid-template-columns: 70px 1fr auto; gap: 8px; align-items: center; }
+.track { height: 12px; border-radius: 4px; background: var(--color-background-secondary, rgba(128, 128, 128, 0.15)); }
+.fill { display: block; height: 100%; border-radius: 4px; background: var(--color-text-info, #0969da); min-width: 2px; }
+.value { font-variant-numeric: tabular-nums; }
+.notice { margin: 10px 0 0; }

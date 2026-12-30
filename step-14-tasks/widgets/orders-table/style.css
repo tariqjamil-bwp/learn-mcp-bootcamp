@@ -1,0 +1,26 @@
+/* Colours come from the host's CSS variables so the table matches Claude or ChatGPT, light or dark.
+   The fallbacks only apply when a host sends no variables. */
+:root { color-scheme: light dark; }
+body {
+  margin: 0;
+  padding: 8px;
+  font-family: var(--font-sans, system-ui, sans-serif);
+  font-size: 14px;
+  color: var(--color-text-primary, #1f2328);
+  background: transparent;
+}
+.wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+caption { text-align: left; padding: 0 0 8px; color: var(--color-text-secondary, #59636e); }
+th, td { padding: 8px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--color-border-primary, #d1d9e0); }
+th { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--color-text-secondary, #59636e); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:hover { background: var(--color-background-secondary, rgba(128, 128, 128, 0.12)); }
+button {
+  margin-top: 10px; padding: 6px 14px; font: inherit; cursor: pointer; border-radius: 6px;
+  color: var(--color-text-primary, #1f2328); background: transparent;
+  border: 1px solid var(--color-border-primary, #d1d9e0);
+}
+button:disabled { opacity: 0.6; cursor: default; }
+.msg { padding: 12px 4px; color: var(--color-text-secondary, #59636e); }
+.err { color: var(--color-text-danger, #cf222e); }
