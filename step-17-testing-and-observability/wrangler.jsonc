@@ -1,0 +1,155 @@
+{
+	// Each step deploys as its own Worker, so earlier steps stay live while graded.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-17",
+	"main": "src/index.ts",
+	// No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	"observability": {
+		"enabled": true,
+		// Step 17: keep every log line and every trace (sampling rate 1). Fine for this traffic; lower the rates for a busy server.
+		"head_sampling_rate": 1,
+		// Request URLs are logged too. Query strings can carry sign-in state, so they are removed.
+		"redact_query_string": true,
+		"logs": {
+			"enabled": true,
+			"head_sampling_rate": 1,
+			"invocation_logs": true
+		},
+		// Traces are a separate switch: "enabled" above only turns on logs.
+		"traces": {
+			"enabled": true,
+			"head_sampling_rate": 1
+		}
+	},
+	// Plain settings, not secrets. A local .dev.vars value for the same name wins in `wrangler dev`.
+	// BETTER_AUTH_SECRET is a secret: `wrangler secret put` in production, .dev.vars locally.
+	// The Worker reaches Neon only through Hyperdrive, so it needs no DATABASE_URL.
+	"vars": {
+		"BASE_URL": "https://learn-mcp-step-17.tj-yazman.workers.dev",
+		// Step 16: "true" = every tool needs its scope (sales:read, sales:write, company:admin) in the token. Set "false" and redeploy to switch it off.
+		"SCOPES_ENFORCED": "true"
+	},
+	// Auth data (users, sessions, companies, roles) lives in D1. A D1 id is not a secret.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-13-auth", // REUSED from step 13: the Free plan allows no more D1 databases, and step 14 changes nothing in D1.
+			"database_id": "dab3a961-9551-4f18-80bf-14e2db6b888d",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Per-company settings cache (step 07). A KV id is not a secret.
+	"kv_namespaces": [
+		{
+			"binding": "SETTINGS_KV",
+			"id": "05031ae5f17a4266b750023178d8b52d"
+		}
+	],
+	// Workers AI: turns text into embeddings (bge-m3) for search by meaning. Billed to the account's free allowance first.
+	"ai": {
+		"binding": "AI"
+	},
+	// Step 11: one UserState Durable Object per signed-in person (draft order + write-call counter).
+	// new_sqlite_classes = SQLite-backed storage, the only kind the Free plan allows.
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "USER_STATE",
+				"class_name": "UserState"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"UserState"
+			]
+		}
+	],
+	// Step 12: background order imports. One queue plus its dead-letter queue (create both first:
+	// `npx wrangler queues create order-imports-step-17` and `npx wrangler queues create order-imports-step-17-dlq`).
+	// This Worker is the producer (the tool) and the consumer (the queue() handler in src/index.ts).
+	"queues": {
+		"producers": [
+			{
+				"binding": "ORDER_IMPORTS",
+				"queue": "order-imports-step-17"
+			},
+			{
+				// Step 15: one small "events are waiting" message per saved order (src/events.ts).
+				"binding": "ORDER_EVENTS",
+				"queue": "order-events-step-17"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "order-imports-step-17",
+				// Up to 5 messages (5 x 50 rows) per call, or whatever has arrived after 5 seconds.
+				"max_batch_size": 5,
+				"max_batch_timeout": 5,
+				// A message that fails 4 times is moved to the dead-letter queue instead of looping forever.
+				"max_retries": 4,
+				"dead_letter_queue": "order-imports-step-17-dlq",
+				// At most 2 consumer invocations at once, so a big import cannot flood Neon.
+				"max_concurrency": 2
+			},
+			{
+				// Step 15: the events queue. The same Worker delivers the events (queue() in src/index.ts picks by queue name).
+				"queue": "order-events-step-17",
+				"max_batch_size": 5,
+				"max_batch_timeout": 2,
+				// 4 tries with a growing wait, then the dead-letter queue. The events stay in Neon, so polling still works.
+				"max_retries": 4,
+				"dead_letter_queue": "order-events-step-17-dlq",
+				"max_concurrency": 2
+			},
+			{
+				"queue": "order-events-step-17-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 5,
+				"max_retries": 2
+			},
+			{
+				// The dead-letter queue is read by the same Worker: it marks those rows as failed.
+				"queue": "order-imports-step-17-dlq",
+				"max_batch_size": 10,
+				"max_batch_timeout": 5,
+				"max_retries": 2
+			}
+		]
+	},
+	// Step 13: year-end reports run as a Cloudflare Workflow in THIS Worker. The name is unique per Cloudflare
+	// account, so every step that has a Workflow gives it its own.
+	// class_name is the class exported from src/index.ts. Workflows is included in the Workers Free plan.
+	"workflows": [
+		{
+			"name": "learn-mcp-step-17-sales-report",
+			"binding": "REPORT_WORKFLOW",
+			"class_name": "SalesReportWorkflow"
+		}
+	],
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			// Step 17 own Hyperdrive, pointing at the step-17 Neon branch. Caching is off (its cache cannot see the company, so it could serve one company another company rows).
+			"id": "b47b5c6846ae415cbd16b30bd853060c",
+			// Fake placeholder (not a real login): wrangler and `npm test` refuse to start without a
+			// local Postgres URL standing in for Hyperdrive, and it must include a user and password.
+			// Ignored when deployed. Real local dev overrides it with the environment variable
+			// CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE.
+			"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+		},
+		// The enterprise company's own database (stockroom_enterprise). The name must start with
+		// HYPERDRIVE_ and match db_binding in that company's row of the D1 "tenant" table.
+		// NOTE (steps 11 to 13): the Cloudflare account is at its limit of 10 Hyperdrives, so this id is STEP 10's
+		// enterprise config. Step 13's D1 has no enterprise company, so nothing uses it. Before adding one,
+		// delete an old Hyperdrive, create learn-mcp-step-13-enterprise and put its id here.
+		{
+			"binding": "HYPERDRIVE_ENTERPRISE",
+			"id": "924e9c37fde14b7989eba5b428040ebd",
+			"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+		}
+	]
+}

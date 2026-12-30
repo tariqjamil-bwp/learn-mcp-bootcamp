@@ -1,0 +1,45 @@
+# Step 17's quality gate: type check, all tests (cross-tenant ones included) and the search check, on EVERY push.
+# There is no path filter on purpose: the README asks for every push, and a gate that can be skipped is not a gate.
+# No secrets are needed. Neon is replaced by PGlite (an in-memory Postgres) and the search model by an offline one.
+# The Claude evals (npm run evals) are NOT here: they cost money and need an API key and a signed-in user.
+name: step-17
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: step-17-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: step-17-testing-and-observability
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: step-17-testing-and-observability/package-lock.json
+      - run: npm ci
+      # typecheck needs the variable NAMES to exist; the example file holds placeholders only.
+      - run: cp .dev.vars.example .dev.vars
+      - run: npm run typecheck
+      # Its own step, so a tenant leak shows up by name in the list and not as "some test failed".
+      - name: Cross-tenant tests (one company must never see another's data)
+        run: npm run test:tenancy
+      - name: All tests
+        run: npm test
+      - run: npm run check:db
+      - name: Search quality (offline embedder)
+        run: npm run eval:retrieval
+        env:
+          EMBEDDER: test

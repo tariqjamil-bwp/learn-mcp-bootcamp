@@ -1,0 +1,12 @@
+customer_email,product,quantity,order_date
+order@faisalabadfresh.example,Frozen Peas 1kg,5,2026-11-02
+buy@lahoremart.example,Cooking Oil 1L,10,2026-11-03
+kitchen@kasurkitchen.example,Chicken Nuggets 1kg,3,2026-11-03
+sales@quettabazaar.example,Sugar 1kg,20,2026-11-04
+cafe@sialkotsports.example,Basmati Rice 5kg,4,2026-11-05
+info@peshawarpantry.example,Orange Juice 1L,6,
+nobody@nowhere.example,Sugar 1kg,2,2026-11-06
+buy@lahoremart.example,Gold Bar 1kg,1,2026-11-06
+sales@quettabazaar.example,Dish Soap 750ml,0,2026-11-07
+not-an-email,Sugar 1kg,1,2026-11-07
+order@faisalabadfresh.example,Sugar 1kg,2,2999-01-01
