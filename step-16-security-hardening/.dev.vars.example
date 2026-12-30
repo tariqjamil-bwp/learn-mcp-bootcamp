@@ -1,0 +1,6 @@
+# Copy to .dev.vars (git-ignored) and fill in. Never commit real values.
+BETTER_AUTH_SECRET=change-me-to-a-long-random-string
+# Step 16: seals confirmations. At least 32 bytes. Make one with: openssl rand -base64 48
+CONFIRM_SECRET=change-me-to-a-long-random-string-of-32-bytes-or-more
+# Only for scripts (migrate, seed, embed) that talk to Neon directly; the Worker itself uses Hyperdrive.
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/neondb?sslmode=require

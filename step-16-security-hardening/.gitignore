@@ -1,0 +1,5 @@
+# Local secrets: never commit.
+.secrets/
+
+# Built from widgets/ by npm run build:widgets
+src/widgets.generated.ts
