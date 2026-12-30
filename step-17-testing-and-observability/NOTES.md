@@ -17,6 +17,7 @@ Worker `learn-mcp-step-17`, built on step 16. The test plan is in [TESTING.md](T
 | Check | Result |
 | --- | --- |
 | `npm test` | 601 tests pass in 30 files |
+| CI on GitHub | [first run](https://github.com/tariqjamil-bwp/learn-mcp-bootcamp/actions/runs/52804463598): every check passed in 2 min 13 s |
 | `npm run evals` | 30 of 30, `claude-opus-5-6`, one run, about $0.63. Table: [automated-claude-opus-5-6.md](evals/results/automated-claude-opus-5-6.md) |
 | Manual pass, ChatGPT | 6 prompts: right tool each time; chart, table and form drawn |
 | Manual pass, Claude | 3 prompts: right tool each time; the form drew, the chart and table did not appear on the first try |
@@ -35,6 +36,10 @@ The lesson: a right tool choice is not yet a right answer. Finding 1 passed the 
 ## Reading a trace
 
 `list_orders` took 2.32 s in total: about 0.75 s for three sign-in lookups in D1, one after another, 1.21 s for the database transaction, about 0.14 s for the rate limit. Only 81 ms was CPU, so the time is waiting, not computing. See `trace.png`.
+
+## Screenshots
+
+`claude.png` and `chatgpt.png` each combine four separate screenshots: the CI run, the eval results, the app itself, and a trace of a tool call from that app. `log-line.png` shows one structured log line.
 
 ## Known limits
 
