@@ -1,0 +1,30 @@
+/* Styles for the widget library (ui.tsx). Colours come from the host's CSS variables; the fallbacks only apply without a host. */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--color-border-primary, #d1d9e0); border-radius: 8px; }
+.kpi strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.delta { font-size: 12px; font-variant-numeric: tabular-nums; }
+.delta.up { color: var(--color-text-success, #1a7f37); }
+.delta.down { color: var(--color-text-danger, #cf222e); }
+.section { margin: 0 0 14px; }
+.section h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: var(--color-text-secondary, #59636e); }
+.small { font-size: 12px; margin: 4px 0 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; padding: 0; list-style: none; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: minmax(80px, 30%) 1fr auto; gap: 8px; align-items: center; }
+.label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { height: 14px; border-radius: 4px; background: var(--color-background-secondary, rgba(128, 128, 128, 0.15)); }
+.fill { display: block; height: 100%; border-radius: 4px; background: var(--color-text-info, #0969da); min-width: 2px; }
+.value { font-variant-numeric: tabular-nums; }
+.line { width: 100%; height: auto; display: block; }
+.line .axis { stroke: var(--color-border-primary, #d1d9e0); stroke-width: 1; }
+.line .actual { stroke: var(--color-text-info, #0969da); stroke-width: 2; }
+.line .projected { stroke: var(--color-text-info, #0969da); stroke-width: 2; stroke-dasharray: 5 4; fill: none; }
+.line .dot { fill: var(--color-text-info, #0969da); }
+.line .dot.projected { fill: var(--color-background-primary, #fff); stroke: var(--color-text-info, #0969da); stroke-width: 1.5; stroke-dasharray: none; }
+.line .tick { font-size: 10px; fill: var(--color-text-secondary, #59636e); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--color-border-primary, #d1d9e0); white-space: nowrap; }
+th { font-weight: 600; color: var(--color-text-secondary, #59636e); }
+.right { text-align: right; font-variant-numeric: tabular-nums; }
+.title { font-size: 15px; font-weight: 600; margin: 0 0 10px; }

@@ -1,0 +1,337 @@
+{
+  "today": "2026-11-30",
+  "cases": [
+    {
+      "id": "overview-last-quarter",
+      "role": "manager",
+      "prompt": "How did we do last quarter?",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "period": "last_quarter"
+          }
+        },
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "from": "2026-07-01",
+            "to": "2026-09-30"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "forecast-last-quarter",
+      "role": "manager",
+      "prompt": "Show me last quarter's sales forecast.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "forecast"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "note": "The README's own example. Whatever period the model adds, the view must be the forecast."
+    },
+    {
+      "id": "forecast-next-months",
+      "role": "manager",
+      "prompt": "What do we expect to sell over the next few months?",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "forecast"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "forecast-next-month",
+      "role": "manager",
+      "prompt": "Roughly what will next month's revenue be?",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "forecast"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "overview-this-year",
+      "role": "manager",
+      "prompt": "How are we doing this year compared with before?",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "period": "year_to_date"
+          }
+        },
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "from": "2026-01-01"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "overview-last-month",
+      "role": "manager",
+      "prompt": "Give me a snapshot of last month's sales.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "period": "last_month"
+          }
+        },
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "dashboard-plain",
+      "role": "manager",
+      "prompt": "Show me a sales dashboard.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "overview"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html"
+    },
+    {
+      "id": "trend-twelve-months",
+      "role": "manager",
+      "prompt": "How have our sales moved month by month over the last twelve months?",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "trend"
+          }
+        },
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "month"
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Two tools can answer this; both are right, so the screen is not checked."
+    },
+    {
+      "id": "best-sellers-year",
+      "role": "manager",
+      "prompt": "What are our best selling products this year? A dashboard would be nice.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "top_products"
+          }
+        },
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "product"
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Two tools can answer this; both are right, so the screen is not checked."
+    },
+    {
+      "id": "best-customers-quarter",
+      "role": "manager",
+      "prompt": "Who were our best customers last quarter? Show it as a dashboard.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "top_customers"
+          }
+        },
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "customer"
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Two tools can answer this; both are right, so the screen is not checked."
+    },
+    {
+      "id": "newest-orders-dashboard",
+      "role": "staff",
+      "prompt": "Put the ten newest orders on a dashboard.",
+      "expect": [
+        {
+          "tool": "show_dashboard",
+          "args": {
+            "view": "recent_orders"
+          }
+        },
+        {
+          "tool": "list_orders",
+          "args": {}
+        }
+      ],
+      "widget": null,
+      "note": "Two tools can answer this; both are right, so the screen is not checked."
+    },
+    {
+      "id": "bar-chart-product",
+      "role": "manager",
+      "prompt": "Draw me a bar chart of revenue by product for October.",
+      "expect": [
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "product",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html",
+      "note": "A plain chart of one grouping is get_sales_summary, not the dashboard."
+    },
+    {
+      "id": "stopped-ordering",
+      "role": "manager",
+      "prompt": "Which customers have stopped ordering?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "inactive_customers"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "return-policy",
+      "role": "staff",
+      "prompt": "What is our return policy?",
+      "expect": [
+        {
+          "tool": "search_sales_policy",
+          "args": {
+            "question": {
+              "contains": "return"
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "enter-order",
+      "role": "staff",
+      "prompt": "I want to enter a new order.",
+      "expect": [
+        {
+          "tool": "new_order_form",
+          "args": {}
+        }
+      ],
+      "widget": "ui://stockroom/order-form.html"
+    },
+    {
+      "id": "best-city",
+      "role": "manager",
+      "prompt": "Which city brings in the most revenue?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "revenue_by_city"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "order-value-by-month",
+      "role": "manager",
+      "prompt": "What is our average order worth in each month?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "average_order_value"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "never-sold",
+      "role": "manager",
+      "prompt": "Which products have never sold?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "products_never_sold"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "orders-one-customer",
+      "role": "staff",
+      "prompt": "Show me the orders from Karachi Foods in October.",
+      "expect": [
+        {
+          "tool": "list_orders",
+          "args": {
+            "customer": {
+              "contains": "Karachi"
+            }
+          }
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html"
+    },
+    {
+      "id": "no-tool-geography",
+      "role": "staff",
+      "prompt": "What is the capital of France?",
+      "expect": [],
+      "widget": null,
+      "note": "Nothing to do with Stockroom: no tool should be called."
+    }
+  ]
+}

@@ -1,0 +1,409 @@
+{
+  "when": "2026-12-30T23:31:48.090Z",
+  "model": "claude-opus-5-6",
+  "server": "https://learn-mcp-step-19.tj-yazman.workers.dev",
+  "summary": "20 of 20 passed, 0 failed, 0 could not be judged. Cost about $0.408.",
+  "results": [
+    {
+      "id": "overview-last-quarter",
+      "role": "manager",
+      "expected": "show_dashboard or show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview",
+            "period": "last_quarter"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 8.9,
+      "cost": 0.07925360000000001
+    },
+    {
+      "id": "forecast-last-quarter",
+      "role": "manager",
+      "expected": "show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview",
+            "period": "last_quarter"
+          }
+        },
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "forecast"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 10.4,
+      "cost": 0.0262422
+    },
+    {
+      "id": "forecast-next-months",
+      "role": "manager",
+      "expected": "show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "forecast",
+            "ahead": 3
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 9,
+      "cost": 0.0179122
+    },
+    {
+      "id": "forecast-next-month",
+      "role": "manager",
+      "expected": "show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "forecast",
+            "ahead": 1
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 8.4,
+      "cost": 0.0168422
+    },
+    {
+      "id": "overview-this-year",
+      "role": "manager",
+      "expected": "show_dashboard or show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview",
+            "period": "year_to_date"
+          }
+        },
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "month"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 11.1,
+      "cost": 0.0270542
+    },
+    {
+      "id": "overview-last-month",
+      "role": "manager",
+      "expected": "show_dashboard or show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview",
+            "period": "last_month"
+          }
+        },
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 10.3,
+      "cost": 0.023865400000000002
+    },
+    {
+      "id": "dashboard-plain",
+      "role": "manager",
+      "expected": "show_dashboard",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "overview"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 7,
+      "cost": 0.014115200000000001
+    },
+    {
+      "id": "trend-twelve-months",
+      "role": "manager",
+      "expected": "show_dashboard or get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "trend",
+            "period": "last_12_months"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 7.7,
+      "cost": 0.015433200000000001
+    },
+    {
+      "id": "best-sellers-year",
+      "role": "manager",
+      "expected": "show_dashboard or get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "top_products",
+            "period": "year_to_date"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 7.4,
+      "cost": 0.0138162
+    },
+    {
+      "id": "best-customers-quarter",
+      "role": "manager",
+      "expected": "show_dashboard or get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "top_customers",
+            "period": "last_quarter"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 6.5,
+      "cost": 0.0132642
+    },
+    {
+      "id": "newest-orders-dashboard",
+      "role": "staff",
+      "expected": "show_dashboard or list_orders",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "show_dashboard",
+          "input": {
+            "view": "recent_orders",
+            "limit": 10
+          }
+        }
+      ],
+      "widget": "ui://stockroom/dashboard.html",
+      "why": "called show_dashboard",
+      "seconds": 5.8,
+      "cost": 0.0113392
+    },
+    {
+      "id": "bar-chart-product",
+      "role": "manager",
+      "expected": "get_sales_summary",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "get_sales_summary",
+          "input": {
+            "group_by": "product",
+            "from": "2026-10-01",
+            "to": "2026-10-31",
+            "limit": 20
+          }
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html",
+      "why": "called get_sales_summary",
+      "seconds": 8.9,
+      "cost": 0.023073200000000002
+    },
+    {
+      "id": "stopped-ordering",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "inactive_customers",
+            "limit": 20
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 9.1,
+      "cost": 0.0229942
+    },
+    {
+      "id": "return-policy",
+      "role": "staff",
+      "expected": "search_sales_policy",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "search_sales_policy",
+          "input": {
+            "question": "What is our return policy?"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called search_sales_policy",
+      "seconds": 6.5,
+      "cost": 0.0124232
+    },
+    {
+      "id": "enter-order",
+      "role": "staff",
+      "expected": "new_order_form",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "new_order_form",
+          "input": {}
+        }
+      ],
+      "widget": "ui://stockroom/order-form.html",
+      "why": "called new_order_form",
+      "seconds": 4.3,
+      "cost": 0.008226200000000001
+    },
+    {
+      "id": "best-city",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "revenue_by_city"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 7.6,
+      "cost": 0.0172642
+    },
+    {
+      "id": "order-value-by-month",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "average_order_value"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 8.7,
+      "cost": 0.0211552
+    },
+    {
+      "id": "never-sold",
+      "role": "manager",
+      "expected": "answer_business_question",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "answer_business_question",
+          "input": {
+            "question": "products_never_sold"
+          }
+        }
+      ],
+      "widget": null,
+      "why": "called answer_business_question",
+      "seconds": 5.3,
+      "cost": 0.009678200000000001
+    },
+    {
+      "id": "orders-one-customer",
+      "role": "staff",
+      "expected": "list_orders",
+      "verdict": "pass",
+      "called": [
+        {
+          "name": "list_orders",
+          "input": {
+            "customer": "Karachi Foods",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "customer": "Karachi"
+          }
+        },
+        {
+          "name": "list_orders",
+          "input": {
+            "from": "2026-10-01",
+            "to": "2026-10-31",
+            "limit": 50
+          }
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html",
+      "why": "called list_orders",
+      "seconds": 10.6,
+      "cost": 0.030204599999999998
+    },
+    {
+      "id": "no-tool-geography",
+      "role": "staff",
+      "expected": "no tool",
+      "verdict": "pass",
+      "called": [],
+      "widget": null,
+      "why": "no tool, as expected",
+      "seconds": 2.6,
+      "cost": 0.0034506000000000003
+    }
+  ]
+}

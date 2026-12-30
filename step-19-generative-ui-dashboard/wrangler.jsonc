@@ -1,0 +1,138 @@
+{
+	// STEP 19: (copied from step 18) three environments from one code base.
+	//   dev         `npm run dev` on your computer. Local copies of D1, KV, queues and the Durable Object. Uses the top-level
+	//               settings below, with ENVIRONMENT, BASE_URL and the secrets overridden by .dev.vars.
+	//   staging     `npm run deploy:staging`      -> Worker learn-mcp-step-19-staging  (--env staging)
+	//   production  `npm run deploy:production`   -> Worker learn-mcp-step-19          (the top level, no --env)
+	// Wrangler does NOT inherit bindings into an environment: everything a Worker needs is written out again under
+	// "env.staging", with its OWN D1, KV, queues, Workflow, Hyperdrive and Neon branch. That is on purpose: staging can be
+	// broken, reset or filled with test companies without touching a paying customer's data.
+	// Secrets are never in this file. Each environment has its own (see RELEASE.md): `wrangler secret put NAME [--env staging]`.
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "learn-mcp-step-19",
+	"main": "src/index.ts",
+	// No nodejs_compat flag: Node.js compatibility is on by default from 2026-08-04.
+	"compatibility_date": "2026-11-29",
+	// Optional custom domain (needs a domain on your Cloudflare account). Not set up here: the workers.dev address is used.
+	// "routes": [{ "pattern": "mcp.example.com", "custom_domain": true }],
+	"observability": {
+		"enabled": true,
+		// Step 17: keep every log line and every trace. Fine for this traffic; lower the rates for a busy server.
+		"head_sampling_rate": 1,
+		// Request URLs are logged too. Query strings can carry sign-in state, so they are removed.
+		"redact_query_string": true,
+		"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+		"traces": { "enabled": true, "head_sampling_rate": 1 }
+	},
+
+	// ================= PRODUCTION (top level) =================
+	"vars": {
+		"BASE_URL": "https://learn-mcp-step-19.tj-yazman.workers.dev",
+		// Which environment answered. /healthz shows it, and CI checks it after each deploy.
+		"ENVIRONMENT": "production",
+		// Step 16: "true" = every tool needs its scope (sales:read, sales:write, company:admin) in the token.
+		"SCOPES_ENFORCED": "true"
+	},
+	// Cloudflare gives every deployed version an id. /healthz shows it and Workers Logs record it on every line, so after a
+	// release you can ask "did this error start with the new version?".
+	"version_metadata": { "binding": "CF_VERSION_METADATA" },
+	// Auth data (users, sessions, companies, roles). The Free plan allows no more D1 databases, so production REUSES
+	// step 13's (the same one steps 13 to 17 use). Staging has its own below.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "learn-mcp-step-13-auth",
+			"database_id": "dab3a961-9551-4f18-80bf-14e2db6b888d",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Per-company settings cache. Step 19 REUSES step 18's production namespace (the Free plan is full); it changes no settings.
+	"kv_namespaces": [{ "binding": "SETTINGS_KV", "id": "be59f2a5dd214cd09dd52f78ef394c20" }],
+	// Workers AI: turns text into embeddings for search by meaning.
+	"ai": { "binding": "AI" },
+	// One UserState Durable Object per signed-in person. SQLite-backed (the only kind the Free plan allows).
+	"durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+	// Queues: create all four first (RELEASE.md). This Worker is both the producer (the tools) and the consumer (queue() in src/index.ts).
+	"queues": {
+		"producers": [
+			{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-19" },
+			{ "binding": "ORDER_EVENTS", "queue": "order-events-step-19" }
+		],
+		"consumers": [
+			// Up to 5 messages per call. A message that fails 4 times goes to the dead-letter queue. At most 2 at once, so a big import cannot flood Neon.
+			{ "queue": "order-imports-step-19", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 4, "dead_letter_queue": "order-imports-step-19-dlq", "max_concurrency": 2 },
+			{ "queue": "order-events-step-19", "max_batch_size": 5, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "order-events-step-19-dlq", "max_concurrency": 2 },
+			{ "queue": "order-events-step-19-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 2 },
+			{ "queue": "order-imports-step-19-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 2 }
+		]
+	},
+	// Year-end reports run as a Workflow in THIS Worker. The name is unique per account, so every environment has its own.
+	"workflows": [{ "name": "learn-mcp-step-19-sales-report", "binding": "REPORT_WORKFLOW", "class_name": "SalesReportWorkflow" }],
+	// Hyperdrive in front of Neon. Step 19 REUSES step 18's production Hyperdrive and Neon branch `step-18` (it adds no tables). Caching is OFF (its cache cannot see the company,
+	// so it could serve one company another company's rows). No enterprise (dedicated database) binding in step 18:
+	// the old one pointed at step 10's database, and no environment may share a database with another.
+	"hyperdrive": [
+		{
+			"binding": "HYPERDRIVE",
+			"id": "d2a6ed1b240849b79f43d397c48fbac1",
+			// Fake placeholder (not a real login) so `wrangler dev` and `npm test` start without Neon. Ignored when deployed.
+			"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+		}
+	],
+
+	// ================= STAGING =================
+	"env": {
+		"staging": {
+			// Deploys as its own Worker, next to production. Never has paying customers: CI deploys here first.
+			"name": "learn-mcp-step-18-staging",
+			"observability": {
+				"enabled": true,
+				"head_sampling_rate": 1,
+				"redact_query_string": true,
+				"logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true },
+				"traces": { "enabled": true, "head_sampling_rate": 1 }
+			},
+			"vars": {
+				"BASE_URL": "https://learn-mcp-step-18-staging.tj-yazman.workers.dev",
+				"ENVIRONMENT": "staging",
+				"SCOPES_ENFORCED": "true"
+			},
+			"version_metadata": { "binding": "CF_VERSION_METADATA" },
+			// Staging's OWN sign-in database: `npx wrangler d1 create learn-mcp-step-18-staging-auth` (needs a free D1 slot).
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "learn-mcp-step-18-staging-auth",
+					"database_id": "f6e136f3-79dd-48fb-8310-38901f7d3960",
+					"migrations_dir": "migrations"
+				}
+			],
+			"kv_namespaces": [{ "binding": "SETTINGS_KV", "id": "a24ae0c181334cfe8ab9a28e9fd1e8b0" }],
+			"ai": { "binding": "AI" },
+			"durable_objects": { "bindings": [{ "name": "USER_STATE", "class_name": "UserState" }] },
+			"migrations": [{ "tag": "v1", "new_sqlite_classes": ["UserState"] }],
+			"queues": {
+				"producers": [
+					{ "binding": "ORDER_IMPORTS", "queue": "order-imports-step-18-staging" },
+					{ "binding": "ORDER_EVENTS", "queue": "order-events-step-18-staging" }
+				],
+				"consumers": [
+					{ "queue": "order-imports-step-18-staging", "max_batch_size": 5, "max_batch_timeout": 5, "max_retries": 4, "dead_letter_queue": "order-imports-step-18-staging-dlq", "max_concurrency": 2 },
+					{ "queue": "order-events-step-18-staging", "max_batch_size": 5, "max_batch_timeout": 2, "max_retries": 4, "dead_letter_queue": "order-events-step-18-staging-dlq", "max_concurrency": 2 },
+					{ "queue": "order-events-step-18-staging-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 2 },
+					{ "queue": "order-imports-step-18-staging-dlq", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 2 }
+				]
+			},
+			"workflows": [{ "name": "learn-mcp-step-18-staging-sales-report", "binding": "REPORT_WORKFLOW", "class_name": "SalesReportWorkflow" }],
+			// Staging's own Neon branch (`step-18-staging`), through its own Hyperdrive.
+			"hyperdrive": [
+				{
+					"binding": "HYPERDRIVE",
+					"id": "e40a916a667442dca67f210db5d0b52e",
+					"localConnectionString": "postgres://user:password@localhost:5432/postgres"
+				}
+			]
+		}
+	}
+}
