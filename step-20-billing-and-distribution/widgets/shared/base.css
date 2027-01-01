@@ -1,0 +1,18 @@
+/* Shared by the chart and the form. Colours come from the host's CSS variables so the widget matches
+   Claude or ChatGPT, light or dark. The fallbacks only apply when a host sends no variables. */
+:root { color-scheme: light dark; }
+body {
+  margin: 0; padding: 8px;
+  font-family: var(--font-sans, system-ui, sans-serif); font-size: 14px;
+  color: var(--color-text-primary, #1f2328); background: transparent;
+}
+button, input {
+  font: inherit; color: var(--color-text-primary, #1f2328);
+  background: transparent; border: 1px solid var(--color-border-primary, #d1d9e0); border-radius: 6px;
+}
+button { padding: 6px 14px; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+input { padding: 6px 8px; box-sizing: border-box; }
+.muted, .msg { color: var(--color-text-secondary, #59636e); }
+.msg { padding: 12px 4px; }
+.err { color: var(--color-text-danger, #cf222e); }

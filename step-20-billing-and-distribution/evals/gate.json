@@ -1,0 +1,5 @@
+{
+  "minPassRate": 0.9,
+  "baselinePassRate": 1,
+  "note": "Baseline: 30 of 30 on 2026-12-30 (step 17, claude-opus-5-6). A model can answer differently from run to run, so up to 3 of 30 may miss before the release is blocked. Raise minPassRate once several runs agree."
+}

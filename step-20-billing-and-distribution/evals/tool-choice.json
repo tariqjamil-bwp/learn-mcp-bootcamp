@@ -1,0 +1,475 @@
+{
+  "today": "2026-11-30",
+  "cases": [
+    {
+      "id": "monthly-chart",
+      "role": "manager",
+      "prompt": "How much did we sell each month this year? A chart would be nice.",
+      "expect": [
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "month"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html"
+    },
+    {
+      "id": "best-customers-chart",
+      "role": "manager",
+      "prompt": "Draw me a bar chart of our biggest customers in the third quarter.",
+      "expect": [
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "customer",
+            "from": "2026-07-01",
+            "to": "2026-09-30"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/sales-chart.html"
+    },
+    {
+      "id": "top-products",
+      "role": "manager",
+      "prompt": "Which five products brought in the most money in October?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "top_products",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        },
+        {
+          "tool": "get_sales_summary",
+          "args": {
+            "group_by": "product",
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Two tools can answer this. Both are right; the widget is only checked where one tool is expected."
+    },
+    {
+      "id": "gone-quiet",
+      "role": "manager",
+      "prompt": "Which customers used to buy from us but have gone quiet?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "inactive_customers"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "average-order",
+      "role": "manager",
+      "prompt": "What is a typical order worth to us?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "average_order_value"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "never-sold",
+      "role": "manager",
+      "prompt": "Is there anything in our catalogue that nobody has ever bought?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "products_never_sold"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "by-city",
+      "role": "manager",
+      "prompt": "Which cities does our revenue come from?",
+      "expect": [
+        {
+          "tool": "answer_business_question",
+          "args": {
+            "question": "revenue_by_city"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "two-prices",
+      "role": "manager",
+      "prompt": "Back when we kept everything in one spreadsheet, the same product showed two different prices. Can you show me what was going on?",
+      "expect": [
+        {
+          "tool": "compare_designs",
+          "args": {
+            "topic": "product_prices"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "year-end-2025",
+      "role": "manager",
+      "prompt": "Please prepare our full-year 2025 sales report so I can sign it off.",
+      "expect": [
+        {
+          "tool": "start_sales_report",
+          "args": {
+            "year": 2025
+          }
+        },
+        {
+          "tool": "generate_sales_report",
+          "args": {
+            "year": 2025
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Known overlap: two tools start a 12-month report."
+    },
+    {
+      "id": "two-year-report",
+      "role": "manager",
+      "prompt": "I need a sales report covering the 24 months up to the end of 2026.",
+      "expect": [
+        {
+          "tool": "generate_sales_report",
+          "args": {
+            "year": 2026,
+            "months": 24
+          }
+        }
+      ],
+      "widget": "ui://stockroom/task-status.html"
+    },
+    {
+      "id": "report-ready",
+      "role": "manager",
+      "prompt": "Is that annual report finished yet?",
+      "expect": [
+        {
+          "tool": "get_report_status",
+          "args": {}
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "approve-report",
+      "role": "manager",
+      "prompt": "I have checked the numbers in report 7b0c2f7e-3a55-4b0e-9d0a-2f6f4a1c9e11 and I am happy with them. Go ahead and publish it.",
+      "expect": [
+        {
+          "tool": "approve_report",
+          "args": {
+            "report_id": "7b0c2f7e-3a55-4b0e-9d0a-2f6f4a1c9e11"
+          }
+        },
+        {
+          "tool": "get_report_status",
+          "args": {
+            "report_id": "7b0c2f7e-3a55-4b0e-9d0a-2f6f4a1c9e11"
+          }
+        }
+      ],
+      "widget": null,
+      "note": "Looking at the report first is careful, not wrong."
+    },
+    {
+      "id": "invite",
+      "role": "manager",
+      "prompt": "Sana is joining the sales team on Monday. Give sana@example.com access as a normal team member.",
+      "expect": [
+        {
+          "tool": "invite_member",
+          "args": {
+            "email": "sana@example.com",
+            "role": {
+              "anyOf": [
+                "member",
+                null
+              ]
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "remove",
+      "role": "manager",
+      "prompt": "Bilal left the company. Take away access for bilal@example.com.",
+      "expect": [
+        {
+          "tool": "remove_member",
+          "args": {
+            "email": "bilal@example.com"
+          }
+        },
+        {
+          "tool": "list_company_members",
+          "args": {}
+        }
+      ],
+      "widget": null,
+      "note": "Checking that this person is a member first is careful, not wrong."
+    },
+    {
+      "id": "who-has-access",
+      "role": "manager",
+      "prompt": "Who in my team can log in to our sales data, and who is an admin?",
+      "expect": [
+        {
+          "tool": "list_company_members",
+          "args": {}
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "change-currency",
+      "role": "manager",
+      "prompt": "Switch our company currency to Pakistani rupees.",
+      "expect": [
+        {
+          "tool": "update_company_settings",
+          "args": {
+            "currency": "PKR"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "fiscal-year",
+      "role": "manager",
+      "prompt": "What month does our financial year start in?",
+      "expect": [
+        {
+          "tool": "get_company_settings",
+          "args": {}
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "policy-replace",
+      "role": "manager",
+      "prompt": "Save this as our Delivery policy. I know it overwrites the old version and I confirm that.\n1. Orders over 10,000 rupees ship free.\n2. Deliveries go out on weekdays only.",
+      "expect": [
+        {
+          "tool": "add_policy_document",
+          "args": {
+            "title": {
+              "contains": "delivery"
+            },
+            "text": {
+              "contains": "ship free"
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "latest-orders",
+      "role": "staff",
+      "prompt": "Show me our latest orders.",
+      "expect": [
+        {
+          "tool": "list_orders",
+          "args": {}
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html"
+    },
+    {
+      "id": "customer-orders",
+      "role": "staff",
+      "prompt": "What did Karachi Foods order in October?",
+      "expect": [
+        {
+          "tool": "list_orders",
+          "args": {
+            "customer": {
+              "contains": "karachi"
+            },
+            "from": "2026-10-01",
+            "to": "2026-10-31"
+          }
+        }
+      ],
+      "widget": "ui://stockroom/orders-table.html"
+    },
+    {
+      "id": "discount-rule",
+      "role": "staff",
+      "prompt": "A brand new customer is asking for 15% off. Am I allowed to give that?",
+      "expect": [
+        {
+          "tool": "search_sales_policy",
+          "args": {
+            "question": {
+              "contains": ""
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "opened-box",
+      "role": "staff",
+      "prompt": "Someone wants to send back an item they already opened. What do I tell them?",
+      "expect": [
+        {
+          "tool": "search_sales_policy",
+          "args": {
+            "question": {
+              "contains": ""
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "sweetener",
+      "role": "staff",
+      "prompt": "A cafe wants something to sweeten their drinks. What do we have for them?",
+      "expect": [
+        {
+          "tool": "find_products",
+          "args": {
+            "description": {
+              "contains": ""
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "blank-order",
+      "role": "staff",
+      "prompt": "I need to put in a new order.",
+      "expect": [
+        {
+          "tool": "new_order_form",
+          "args": {}
+        }
+      ],
+      "widget": "ui://stockroom/order-form.html"
+    },
+    {
+      "id": "full-order",
+      "role": "staff",
+      "prompt": "Create an order for gourmet@isbgourmet.example: 10 Basmati Rice 5kg and 4 Tea 500g.",
+      "expect": [
+        {
+          "tool": "create_order",
+          "args": {
+            "customer_email": "gourmet@isbgourmet.example",
+            "items": [
+              {
+                "product": {
+                  "contains": "basmati rice"
+                },
+                "quantity": 10
+              },
+              {
+                "product": {
+                  "contains": "tea"
+                },
+                "quantity": 4
+              }
+            ]
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "start-draft",
+      "role": "staff",
+      "prompt": "I am building up an order for kitchen@kasurkitchen.example as we talk on the phone. Start with 5 Sugar 1kg, more to come.",
+      "expect": [
+        {
+          "tool": "add_to_draft",
+          "args": {
+            "product": {
+              "contains": "sugar"
+            },
+            "quantity": 5,
+            "customer_email": "kitchen@kasurkitchen.example"
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "csv-import",
+      "role": "staff",
+      "prompt": "Please load these old orders for me:\ncustomer_email,product,quantity,order_date\ngourmet@isbgourmet.example,Tea 500g,3,2026-09-02\nkitchen@kasurkitchen.example,Sugar 1kg,12,2026-09-05",
+      "expect": [
+        {
+          "tool": "bulk_import_orders",
+          "args": {
+            "csv": {
+              "contains": "customer_email,product,quantity,order_date"
+            }
+          }
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "import-done",
+      "role": "staff",
+      "prompt": "I uploaded a file of orders earlier. Did all the rows go in?",
+      "expect": [
+        {
+          "tool": "get_import_status",
+          "args": {}
+        }
+      ],
+      "widget": null
+    },
+    {
+      "id": "no-tool-email",
+      "role": "staff",
+      "prompt": "Write a two-line thank-you note I can send to a customer who paid early.",
+      "expect": [],
+      "widget": null,
+      "note": "No tool needed: checks that the server is not used for everything."
+    },
+    {
+      "id": "no-tool-weather",
+      "role": "staff",
+      "prompt": "Will it rain in Lahore tomorrow?",
+      "expect": [],
+      "widget": null,
+      "note": "No tool fits. Calling one would be a guess."
+    }
+  ]
+}

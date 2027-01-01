@@ -1,0 +1,6 @@
+# Credit terms
+1. Customers with a good payment record may pay invoices within 14 days.
+2. A new customer pays in advance for the first five orders.
+3. An overdue invoice adds a late fee of 5% per month.
+4. A customer more than 30 days overdue cannot place new orders until the balance is paid.
+5. A credit limit above 2,000 needs approval from the finance manager.
