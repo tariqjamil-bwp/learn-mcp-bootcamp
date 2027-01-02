@@ -1,0 +1,5 @@
+# Python virtual environment and caches (uv recreates them with `uv sync`)
+.venv/
+__pycache__/
+.pytest_cache/
+notes.json
