@@ -24,16 +24,12 @@ This fork is a submission to **Pakistan's First FDE Hackathon: Build and Sell MC
 
 ## Current state (verify before trusting)
 
-- Steps 00–05 are built, committed, tagged `step-00-done` … `step-05-done`, and recorded in the submission form (last completed step: 05).
-- **Step 06 is uncommitted work in progress**, copied from step 05 and renamed (only the MCP server name in `src/mcp.ts` differs in code). It does **not** yet have Hyperdrive, row-level security, `list_orders`, `get_sales_summary` or `create_order`; there is no `NOTES.md`. `npm test` passes 51 inherited tests.
-- Verified step 06 setup gaps (2026-12-11):
-  - Its own Neon branches are configured: `.dev.vars` (development) and `.dev.vars.live` (production) point at distinct step-06 hosts, not step 05's.
-  - **All stored Neon connection strings are currently rejected** (`password authentication failed for user 'neondb_owner'`) for both step 05 and step 06, dev and live. Reset the Neon password and update the four env files before step 06; assume step 05's live tools fail until its `DATABASE_URL` secret is re-put.
-  - `learn-mcp-step-06-auth` D1 does **not** exist yet (only the step-04 and step-05 D1s do); `wrangler.jsonc` still has the `TODO-create-step-06-d1-database` placeholder.
-  - No Hyperdrive config exists yet, and `wrangler.jsonc` has no `hyperdrive` binding.
-- Steps 07–21 contain only the bootcamp `README.md`; no code exists there yet.
-- `node_modules` in steps 02–05 is incomplete (no `.bin`, so `vitest`/`wrangler` are “command not found”). Run `npm install` in a step before testing it. Steps 01 and 06 are installed; step 01 passes 2/2 tests and type-checks, step 06 passes 51 inherited tests.
-- `step-01-hello-world/python/` and `step-02-tool-design/python/` are local Python study twins. They are git-ignored and are **not** deployed or submitted; the TypeScript `src/` version is the deliverable.
+- Steps 00–20 are built, committed and tagged `step-00-done` … `step-20-done` (step 20 pushed 1 Jan 2027). Tag `updated-panaversity-repo` marks the later sync of upstream docs and new steps 22–24. Never move a pushed tag.
+- **Step 21 (capstone) is next** and needs a defence recording; start it only when the learner says. Defence recordings for steps 08 and 10 are still open.
+- Live Workers: steps 05 and 15–20 are still deployed. The step 06–14 Workers, their Hyperdrives, D1s, queues and Neon branches were deleted on 1 Jan 2027 to free account limits (learner approved), so those live `/mcp` URLs no longer answer; their code and tags remain.
+- Steps 15–20 share D1 and Neon resources (step 13's D1; Neon project `stockroom-step-15`). Check `wrangler.jsonc` in each step before creating anything new; the Free plan limits (Hyperdrive, D1, Neon branches) are tight.
+- Step 01, 02 and 09–20 each have a local `python/` study twin. They are excluded locally through `.git/info/exclude` (not committed), and are **not** deployed or submitted; the TypeScript `src/` version is the deliverable.
+- `node_modules` may be missing or incomplete in older steps: run `npm install` in a step before testing it.
 
 ## Commands
 
